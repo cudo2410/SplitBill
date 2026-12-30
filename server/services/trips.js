@@ -1,0 +1,482 @@
+import crypto from 'node:crypto';
+import {
+  TRIP_INDEX_TAB,
+  TRIP_INDEX_HEADERS,
+  ACCOUNT_TRIPS_HEADERS,
+  ensureCoreSheets,
+  ensureAccountTab,
+  readTable,
+  appendRow,
+  updateRow,
+  deleteRow,
+} from './sheets.js';
+import { ensureAccountFolder, ensureTripFolder, deleteFile } from './drive.js';
+
+export const VALID_PERMISSIONS = ['view', 'edit'];
+
+const TRIP_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const TRIP_CODE_LENGTH = 6;
+const MAX_DATA_JSON_LENGTH = 49000;
+
+function createHttpError(message, status = 400) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+function parseJsonSafe(value, fallback) {
+  if (value === undefined || value === null || value === '') return fallback;
+  if (typeof value === 'object') return value;
+  try {
+    const parsed = JSON.parse(String(value));
+    return parsed ?? fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function parseMemberAccountIds(value) {
+  if (Array.isArray(value)) {
+    return Array.from(new Set(value.map((v) => String(v || '').trim()).filter(Boolean)));
+  }
+  const raw = String(value || '').trim();
+  if (!raw) return [];
+  if (raw.startsWith('[')) {
+    const parsed = parseJsonSafe(raw, []);
+    if (Array.isArray(parsed)) {
+      return Array.from(new Set(parsed.map((v) => String(v || '').trim()).filter(Boolean)));
+    }
+  }
+  return Array.from(new Set(raw.split(',').map((v) => v.trim()).filter(Boolean)));
+}
+
+function sanitizeFolderPart(name) {
+  return (
+    String(name || 'trip')
+      .replace(/[\\/:*?"<>|]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim()
+      .slice(0, 60) || 'trip'
+  );
+}
+
+export function normalizeTripCode(code) {
+  return String(code || '')
+    .replace(/\s+/g, '')
+    .trim()
+    .toUpperCase();
+}
+
+export function normalizePermission(value) {
+  const clean = String(value || '').trim().toLowerCase();
+  if (!VALID_PERMISSIONS.includes(clean)) {
+    throw createHttpError('Quyền chia sẻ không hợp lệ. Chỉ chấp nhận "view" hoặc "edit".', 400);
+  }
+  return clean;
+}
+
+export function generateUniqueTripCode(existingCodesSet) {
+  for (let attempt = 0; attempt < 50; attempt += 1) {
+    let code = '';
+    const bytes = crypto.randomBytes(TRIP_CODE_LENGTH);
+    for (let i = 0; i < TRIP_CODE_LENGTH; i += 1) {
+      code += TRIP_CODE_CHARS[bytes[i] % TRIP_CODE_CHARS.length];
+    }
+    if (!existingCodesSet.has(code)) {
+      return code;
+    }
+  }
+  throw createHttpError('Không thể sinh mã cuộc vui duy nhất. Vui lòng thử lại.', 500);
+}
+
+export function createDefaultTripData({ ownerAccount, memberNames = [] }) {
+  const ownerName =
+    String(ownerAccount?.display_name || '').trim() ||
+    String(ownerAccount?.email || '').split('@')[0] ||
+    'Chủ phòng';
+
+  const members = [
+    {
+      id: `m_${crypto.randomBytes(4).toString('hex')}`,
+      name: ownerName,
+      linked_account_id: ownerAccount.account_id,
+      bank_bin: ownerAccount.bank_bin || '',
+      bank_account: ownerAccount.bank_account || '',
+      bank_owner: ownerAccount.bank_owner || '',
+      is_settled: false,
+      is_owner: true,
+    },
+  ];
+
+  const seenNames = new Set([ownerName.toLowerCase()]);
+  const incomingNames = Array.isArray(memberNames) ? memberNames : [];
+  for (const rawName of incomingNames) {
+    const cleanName = String(rawName || '').trim();
+    if (!cleanName) continue;
+    const key = cleanName.toLowerCase();
+    if (seenNames.has(key)) continue;
+    seenNames.add(key);
+    members.push({
+      id: `m_${crypto.randomBytes(4).toString('hex')}`,
+      name: cleanName,
+      linked_account_id: '',
+      bank_bin: '',
+      bank_account: '',
+      bank_owner: '',
+      is_settled: false,
+      is_owner: false,
+    });
+  }
+
+  return {
+    currency: 'VND',
+    members,
+    bills: [],
+  };
+}
+
+function normalizeIndexRow(row) {
+  return {
+    _rowIndex: row._rowIndex,
+    trip_code: normalizeTripCode(row.trip_code),
+    trip_id: String(row.trip_id || '').trim(),
+    owner_account_id: String(row.owner_account_id || '').trim(),
+    owner_tab_name: String(row.owner_tab_name || '').trim(),
+    title: String(row.title || '').trim(),
+    share_permission: row.share_permission === 'edit' ? 'edit' : 'view',
+    member_account_ids: parseMemberAccountIds(row.member_account_ids),
+    updated_at: String(row.updated_at || '').trim(),
+  };
+}
+
+function toIndexSheetRecord(indexObj) {
+  return {
+    trip_code: normalizeTripCode(indexObj.trip_code),
+    trip_id: indexObj.trip_id,
+    owner_account_id: indexObj.owner_account_id,
+    owner_tab_name: indexObj.owner_tab_name,
+    title: indexObj.title,
+    share_permission: indexObj.share_permission === 'edit' ? 'edit' : 'view',
+    member_account_ids: JSON.stringify(parseMemberAccountIds(indexObj.member_account_ids)),
+    updated_at: indexObj.updated_at,
+  };
+}
+
+function toAccountTripSheetRecord(record) {
+  return {
+    trip_id: record.trip_id,
+    trip_code: normalizeTripCode(record.trip_code),
+    title: record.title,
+    drive_folder_id: record.drive_folder_id || '',
+    created_at: record.created_at,
+    updated_at: record.updated_at,
+    data_json: typeof record.data_json === 'string' ? record.data_json : JSON.stringify(record.data_json),
+  };
+}
+
+function toPublicIndexSummary(indexObj, currentAccountId) {
+  const { _rowIndex, ...rest } = indexObj;
+  const isOwner = Boolean(currentAccountId && rest.owner_account_id === currentAccountId);
+  return {
+    ...rest,
+    role: isOwner ? 'owner' : rest.share_permission === 'edit' ? 'editor' : 'viewer',
+  };
+}
+
+function sortByUpdatedDesc(items) {
+  return items.sort((a, b) => {
+    const tA = Date.parse(a.updated_at || '') || 0;
+    const tB = Date.parse(b.updated_at || '') || 0;
+    return tB - tA;
+  });
+}
+
+function collectMemberAccountIds(ownerAccountId, data) {
+  const ids = new Set();
+  if (ownerAccountId) ids.add(String(ownerAccountId).trim());
+  const members = Array.isArray(data?.members) ? data.members : [];
+  for (const member of members) {
+    const linked = String(member?.linked_account_id || '').trim();
+    if (linked) ids.add(linked);
+  }
+  return Array.from(ids);
+}
+
+export function formatTripResponse(tripBundle, access) {
+  return {
+    trip_code: tripBundle.index.trip_code,
+    trip_id: tripBundle.index.trip_id,
+    title: tripBundle.record.title || tripBundle.index.title,
+    share_permission: tripBundle.index.share_permission,
+    owner_account_id: tripBundle.index.owner_account_id,
+    drive_folder_id: tripBundle.record.drive_folder_id || '',
+    created_at: tripBundle.record.created_at || '',
+    updated_at: tripBundle.record.updated_at || tripBundle.index.updated_at || '',
+    member_account_ids: tripBundle.index.member_account_ids,
+    data: tripBundle.data,
+    access,
+  };
+}
+
+export async function listAccountTrips(accountId) {
+  const id = String(accountId || '').trim();
+  if (!id) return { owned: [], recent: [] };
+
+  await ensureCoreSheets();
+  const rows = await readTable(TRIP_INDEX_TAB);
+  const owned = [];
+  const recent = [];
+
+  for (const row of rows) {
+    const idx = normalizeIndexRow(row);
+    if (!idx.trip_code || !idx.trip_id) continue;
+    if (idx.owner_account_id === id) {
+      owned.push(toPublicIndexSummary(idx, id));
+    } else if (idx.member_account_ids.includes(id)) {
+      recent.push(toPublicIndexSummary(idx, id));
+    }
+  }
+
+  return {
+    owned: sortByUpdatedDesc(owned),
+    recent: sortByUpdatedDesc(recent),
+  };
+}
+
+export async function getTripByCode(tripCode) {
+  const normalizedCode = normalizeTripCode(tripCode);
+  if (!normalizedCode) return null;
+
+  await ensureCoreSheets();
+  const indexRows = await readTable(TRIP_INDEX_TAB);
+  const foundIndex = indexRows.find((row) => normalizeTripCode(row.trip_code) === normalizedCode);
+  if (!foundIndex) return null;
+
+  const index = normalizeIndexRow(foundIndex);
+  if (!index.owner_tab_name) return null;
+
+  await ensureAccountTab(index.owner_tab_name);
+  const tripRows = await readTable(index.owner_tab_name);
+  const foundTrip = tripRows.find((row) => String(row.trip_id || '').trim() === index.trip_id);
+  if (!foundTrip) return null;
+
+  const rawData = parseJsonSafe(foundTrip.data_json, { currency: 'VND', members: [], bills: [] });
+  const data = {
+    currency: rawData?.currency || 'VND',
+    members: Array.isArray(rawData?.members) ? rawData.members : [],
+    bills: Array.isArray(rawData?.bills) ? rawData.bills : [],
+  };
+
+  const record = {
+    _rowIndex: foundTrip._rowIndex,
+    trip_id: String(foundTrip.trip_id || '').trim(),
+    trip_code: normalizeTripCode(foundTrip.trip_code || index.trip_code),
+    title: String(foundTrip.title || index.title || '').trim(),
+    drive_folder_id: String(foundTrip.drive_folder_id || '').trim(),
+    created_at: String(foundTrip.created_at || '').trim(),
+    updated_at: String(foundTrip.updated_at || index.updated_at || '').trim(),
+  };
+
+  return { index, record, data };
+}
+
+export async function createTrip(ownerAccount, { title, share_permission = 'view', member_names = [] } = {}) {
+  const cleanTitle = String(title || '').trim();
+  if (!cleanTitle) {
+    throw createHttpError('Tên cuộc vui không được để trống.', 400);
+  }
+  const permission = normalizePermission(share_permission);
+
+  await ensureCoreSheets();
+  const ownerTabName = ownerAccount.sheet_tab_name || ownerAccount.account_id;
+  await ensureAccountTab(ownerTabName);
+
+  const indexRows = await readTable(TRIP_INDEX_TAB);
+  const existingCodes = new Set(indexRows.map((row) => normalizeTripCode(row.trip_code)).filter(Boolean));
+  const tripCode = generateUniqueTripCode(existingCodes);
+  const tripId = `trip_${crypto.randomBytes(4).toString('hex')}`;
+  const now = new Date().toISOString();
+
+  let parentFolderId = ownerAccount.drive_folder_id;
+  if (!parentFolderId) {
+    const accountFolder = await ensureAccountFolder(
+      `${sanitizeFolderPart(ownerAccount.display_name || ownerAccount.account_id)} (${ownerAccount.account_id})`
+    );
+    parentFolderId = accountFolder.id;
+  }
+
+  const tripFolder = await ensureTripFolder(
+    parentFolderId,
+    `${sanitizeFolderPart(cleanTitle)} (${tripCode})`
+  );
+
+  const data = createDefaultTripData({ ownerAccount, memberNames: member_names });
+  const dataJson = JSON.stringify(data);
+
+  const record = {
+    trip_id: tripId,
+    trip_code: tripCode,
+    title: cleanTitle,
+    drive_folder_id: tripFolder.id,
+    created_at: now,
+    updated_at: now,
+    data_json: dataJson,
+  };
+
+  const indexObj = {
+    trip_code: tripCode,
+    trip_id: tripId,
+    owner_account_id: ownerAccount.account_id,
+    owner_tab_name: ownerTabName,
+    title: cleanTitle,
+    share_permission: permission,
+    member_account_ids: collectMemberAccountIds(ownerAccount.account_id, data),
+    updated_at: now,
+  };
+
+  await appendRow(ownerTabName, ACCOUNT_TRIPS_HEADERS, toAccountTripSheetRecord(record));
+  await appendRow(TRIP_INDEX_TAB, TRIP_INDEX_HEADERS, toIndexSheetRecord(indexObj));
+
+  return (await getTripByCode(tripCode)) || { index: indexObj, record, data };
+}
+
+export async function updateTripPermission(tripBundle, sharePermission) {
+  const permission = normalizePermission(sharePermission);
+  const now = new Date().toISOString();
+
+  const updatedIndex = {
+    ...tripBundle.index,
+    share_permission: permission,
+    updated_at: now,
+  };
+
+  await updateRow(
+    TRIP_INDEX_TAB,
+    tripBundle.index._rowIndex,
+    TRIP_INDEX_HEADERS,
+    toIndexSheetRecord(updatedIndex)
+  );
+
+  return {
+    ...tripBundle,
+    index: updatedIndex,
+  };
+}
+
+export async function regenerateTripCode(tripBundle) {
+  await ensureCoreSheets();
+  const indexRows = await readTable(TRIP_INDEX_TAB);
+  const existingCodes = new Set(indexRows.map((row) => normalizeTripCode(row.trip_code)).filter(Boolean));
+  const newCode = generateUniqueTripCode(existingCodes);
+  const now = new Date().toISOString();
+
+  const updatedRecord = {
+    ...tripBundle.record,
+    trip_code: newCode,
+    updated_at: now,
+    data_json: JSON.stringify(tripBundle.data),
+  };
+
+  const updatedIndex = {
+    ...tripBundle.index,
+    trip_code: newCode,
+    updated_at: now,
+  };
+
+  await updateRow(
+    tripBundle.index.owner_tab_name,
+    tripBundle.record._rowIndex,
+    ACCOUNT_TRIPS_HEADERS,
+    toAccountTripSheetRecord(updatedRecord)
+  );
+  await updateRow(
+    TRIP_INDEX_TAB,
+    tripBundle.index._rowIndex,
+    TRIP_INDEX_HEADERS,
+    toIndexSheetRecord(updatedIndex)
+  );
+
+  return {
+    ...tripBundle,
+    record: { ...tripBundle.record, trip_code: newCode, updated_at: now },
+    index: updatedIndex,
+  };
+}
+
+export async function saveTripData(tripBundle, nextData = {}) {
+  if (!nextData || typeof nextData !== 'object') {
+    throw createHttpError('Dữ liệu cuộc vui không hợp lệ.', 400);
+  }
+
+  const members = Array.isArray(nextData.members) ? nextData.members : tripBundle.data.members;
+  const bills = Array.isArray(nextData.bills) ? nextData.bills : tripBundle.data.bills;
+  const normalizedData = {
+    currency: String(nextData.currency || tripBundle.data.currency || 'VND').trim() || 'VND',
+    members,
+    bills,
+  };
+
+  const serializedData = JSON.stringify(normalizedData);
+  if (serializedData.length > MAX_DATA_JSON_LENGTH) {
+    throw createHttpError(
+      'Dữ liệu cuộc vui vượt quá giới hạn lưu trữ của 1 ô Google Sheet (50.000 ký tự). Vui lòng tách thành cuộc vui mới.',
+      400
+    );
+  }
+
+  const nextTitle =
+    typeof nextData.title === 'string' && nextData.title.trim()
+      ? nextData.title.trim()
+      : tripBundle.record.title || tripBundle.index.title;
+
+  const now = new Date().toISOString();
+  const memberAccountIds = collectMemberAccountIds(tripBundle.index.owner_account_id, normalizedData);
+
+  const updatedRecord = {
+    ...tripBundle.record,
+    title: nextTitle,
+    updated_at: now,
+    data_json: serializedData,
+  };
+
+  const updatedIndex = {
+    ...tripBundle.index,
+    title: nextTitle,
+    member_account_ids: memberAccountIds,
+    updated_at: now,
+  };
+
+  await updateRow(
+    tripBundle.index.owner_tab_name,
+    tripBundle.record._rowIndex,
+    ACCOUNT_TRIPS_HEADERS,
+    toAccountTripSheetRecord(updatedRecord)
+  );
+  await updateRow(
+    TRIP_INDEX_TAB,
+    tripBundle.index._rowIndex,
+    TRIP_INDEX_HEADERS,
+    toIndexSheetRecord(updatedIndex)
+  );
+
+  return {
+    index: updatedIndex,
+    record: { ...tripBundle.record, title: nextTitle, updated_at: now },
+    data: normalizedData,
+  };
+}
+
+export async function deleteTrip(tripBundle) {
+  await deleteRow(tripBundle.index.owner_tab_name, tripBundle.record._rowIndex);
+  await deleteRow(TRIP_INDEX_TAB, tripBundle.index._rowIndex);
+
+  if (tripBundle.record.drive_folder_id) {
+    try {
+      await deleteFile(tripBundle.record.drive_folder_id);
+    } catch {
+      // Bỏ qua nếu thư mục Drive đã được xóa trước đó
+    }
+  }
+
+  return { ok: true, trip_code: tripBundle.index.trip_code, trip_id: tripBundle.index.trip_id };
+}
