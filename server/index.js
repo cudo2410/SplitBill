@@ -2,6 +2,8 @@ import path from 'node:path';
 import express from 'express';
 import cookieSession from 'cookie-session';
 import { config, ROOT_DIR, getConfigStatus } from './config.js';
+import { attachAccount } from './middleware/auth.js';
+import authRouter from './routes/auth.js';
 import { getServiceAccountEmail } from './services/googleAuth.js';
 import { checkSheetsHealth } from './services/sheets.js';
 import { checkDriveHealth } from './services/drive.js';
@@ -23,6 +25,8 @@ app.use(
   })
 );
 
+app.use(attachAccount);
+app.use('/api/auth', authRouter);
 app.use(express.static(path.join(ROOT_DIR, 'public')));
 
 app.get('/api/health', async (_req, res) => {

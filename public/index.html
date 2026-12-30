@@ -3,172 +3,178 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SplitBill — Trạng thái hệ thống</title>
-  <style>
-    :root {
-      color-scheme: light;
-      --bg: #f5f7fb;
-      --card: #ffffff;
-      --text: #111827;
-      --muted: #6b7280;
-      --border: #e5e7eb;
-      --ok-bg: #ecfdf5;
-      --ok-text: #065f46;
-      --warn-bg: #fffbeb;
-      --warn-text: #92400e;
-      --err-bg: #fef2f2;
-      --err-text: #991b1b;
-      --accent: #2563eb;
-    }
-
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      line-height: 1.5;
-      padding: 20px 16px 40px;
-    }
-
-    .container {
-      max-width: 720px;
-      margin: 0 auto;
-    }
-
-    header {
-      margin-bottom: 20px;
-    }
-
-    header h1 {
-      margin: 0;
-      font-size: 1.75rem;
-    }
-
-    header p {
-      margin: 6px 0 0;
-      color: var(--muted);
-    }
-
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 16px 18px;
-      margin-bottom: 14px;
-      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
-    }
-
-    .card h2 {
-      margin: 0 0 12px;
-      font-size: 1.05rem;
-    }
-
-    .row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 12px;
-      padding: 8px 0;
-      border-bottom: 1px solid var(--border);
-    }
-
-    .row:last-child { border-bottom: none; }
-
-    .badge {
-      display: inline-block;
-      padding: 2px 10px;
-      border-radius: 999px;
-      font-size: 0.8rem;
-      font-weight: 600;
-      white-space: nowrap;
-    }
-
-    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
-    .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
-    .badge.err { background: var(--err-bg); color: var(--err-text); }
-
-    .email-box {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      align-items: center;
-      margin-top: 8px;
-    }
-
-    code {
-      background: #f3f4f6;
-      padding: 6px 10px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      word-break: break-all;
-    }
-
-    button {
-      border: 1px solid var(--border);
-      background: #fff;
-      color: var(--text);
-      padding: 6px 12px;
-      border-radius: 8px;
-      font-size: 0.85rem;
-      font-weight: 500;
-      cursor: pointer;
-    }
-
-    button.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .detail {
-      color: var(--muted);
-      font-size: 0.85rem;
-      margin-top: 4px;
-    }
-  </style>
+  <title>SplitBill — Chia hóa đơn mua sắm</title>
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('splitbill_theme');
+        var theme = saved === 'light' || saved === 'dark'
+          ? saved
+          : (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+        document.documentElement.setAttribute('data-theme', theme);
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
-  <main class="container">
-    <header>
-      <h1>SplitBill</h1>
-      <p>Phase 1 — Kiểm tra nền tảng Backend, Google Sheets &amp; Google Drive</p>
-    </header>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="/">
+        <span class="brand-mark">SB</span>
+        <span>SplitBill</span>
+      </a>
 
-    <section class="card">
-      <div class="row" style="border-bottom: none; padding: 0;">
-        <div>
-          <strong>Trạng thái tổng thể:</strong>
-          <span id="overall-badge" class="badge warn">Đang kiểm tra...</span>
-          <div id="checked-at" class="detail"></div>
+      <div class="topbar-actions">
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Chuyển giao diện sáng/tối"></button>
+        <div id="header-auth" class="header-auth">
+          <span class="muted">Đang tải...</span>
         </div>
-        <button id="refresh-btn" class="primary" type="button">Kiểm tra lại</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div id="auth-error-banner" class="alert alert-error hidden"></div>
+
+    <section id="guest-card" class="card hero-card hidden">
+      <div class="hero-mark">SB</div>
+      <div>
+        <h1>Chia hóa đơn gọn gàng, minh bạch</h1>
+        <p class="subtitle">
+          Đăng nhập bằng Google để lưu hóa đơn, quản lý cuộc vui và cấu hình VietQR nhận tiền tự động.
+        </p>
+      </div>
+      <a class="btn btn-google" href="/api/auth/google">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+          <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"/>
+          <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.08.72-2.45 1.15-4.05 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.12A11.99 11.99 0 0 0 12 24Z"/>
+          <path fill="#FBBC05" d="M5.28 14.26A7.18 7.18 0 0 1 4.9 12c0-.78.14-1.54.38-2.26V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4.01-3.12Z"/>
+          <path fill="#EA4335" d="M12 4.78c1.76 0 3.34.61 4.58 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0A11.99 11.99 0 0 0 1.27 6.62l4.01 3.12C6.23 6.89 8.88 4.78 12 4.78Z"/>
+        </svg>
+        <span>Tiếp tục với Google</span>
+      </a>
+    </section>
+
+    <section id="profile-card" class="card hidden">
+      <div class="card-header">
+        <h2>Hồ sơ &amp; Ngân hàng VietQR</h2>
+        <p class="subtitle">
+          Thông tin ngân hàng được dùng để tạo mã VietQR tự động khi bạn là người ứng tiền.
+        </p>
+      </div>
+
+      <div class="profile-grid">
+        <form id="profile-form">
+          <div class="form-group">
+            <label for="display_name">Tên hiển thị</label>
+            <input id="display_name" name="display_name" class="form-control" type="text" required placeholder="VD: Cường" />
+          </div>
+
+          <div class="form-group">
+            <label for="bank_bin">Ngân hàng</label>
+            <select id="bank_bin" name="bank_bin" class="form-control">
+              <option value="">Chọn ngân hàng</option>
+            </select>
+          </div>
+
+          <div class="form-row">
+            <div class="form-group">
+              <label for="bank_account">Số tài khoản</label>
+              <input id="bank_account" name="bank_account" class="form-control" type="text" inputmode="numeric" placeholder="0123456789" />
+            </div>
+
+            <div class="form-group">
+              <label for="bank_owner">Tên chủ tài khoản</label>
+              <input id="bank_owner" name="bank_owner" class="form-control" type="text" placeholder="DO DUC CUONG" style="text-transform: uppercase;" />
+            </div>
+          </div>
+
+          <div class="form-actions">
+            <button id="save-profile-btn" class="btn btn-primary" type="submit">Lưu hồ sơ</button>
+            <span id="account-email-hint" class="muted" style="font-size: 0.82rem;"></span>
+          </div>
+        </form>
+
+        <aside class="qr-panel">
+          <div class="qr-panel-title">Xem trước VietQR</div>
+          <div id="qr-empty" class="qr-placeholder">
+            Chọn ngân hàng và nhập số tài khoản để xem trước mã QR.
+          </div>
+          <div id="qr-plate" class="qr-plate hidden">
+            <img id="qr-preview" alt="Xem trước mã VietQR" />
+          </div>
+          <div id="qr-caption" class="muted hidden" style="font-size: 0.78rem;">
+            Mẫu thử 50.000đ · SplitBill test QR
+          </div>
+        </aside>
       </div>
     </section>
 
-    <section class="card">
-      <h2>Service Account Email (cấp quyền Editor)</h2>
-      <p class="detail" style="margin-top: 0;">
-        Share quyền <strong>Editor</strong> cho email bên dưới trên cả Google Sheet database và thư mục gốc Google Drive.
-      </p>
-      <div class="email-box">
-        <code id="sa-email">Đang tải...</code>
-        <button id="copy-btn" type="button" disabled>Sao chép</button>
+    <details class="card system-details" id="health-details">
+      <summary>
+        <span class="summary-left">
+          <span>Trạng thái hệ thống</span>
+        </span>
+        <span class="summary-right">
+          <span id="overall-badge" class="badge warn">Đang kiểm tra...</span>
+          <svg class="chevron" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="m6 9 6 6 6-6"></path>
+          </svg>
+        </span>
+      </summary>
+
+      <div class="details-body">
+        <div class="row" style="padding-top: 0;">
+          <div id="checked-at" class="muted" style="font-size: 0.82rem;"></div>
+          <button id="refresh-btn" class="btn btn-sm" type="button">Kiểm tra lại</button>
+        </div>
+
+        <div class="meta-block">
+          <div class="meta-label">OAuth Callback URI</div>
+          <div class="code-row">
+            <code id="oauth-redirect-uri">http://localhost:3000/api/auth/google/callback</code>
+            <button id="copy-uri-btn" class="btn btn-sm" type="button">Sao chép</button>
+          </div>
+        </div>
+
+        <div class="meta-block">
+          <div class="meta-label">Service Account Email (quyền Editor)</div>
+          <div class="code-row">
+            <code id="sa-email">Đang tải...</code>
+            <button id="copy-btn" class="btn btn-sm" type="button" disabled>Sao chép</button>
+          </div>
+        </div>
+
+        <div class="meta-block">
+          <div class="meta-label">Cấu hình môi trường</div>
+          <div id="config-list">Đang tải...</div>
+        </div>
+
+        <div class="meta-block">
+          <div class="meta-label">Kết nối dịch vụ</div>
+          <div id="checks-list">Đang tải...</div>
+        </div>
       </div>
-    </section>
-
-    <section class="card">
-      <h2>Cấu hình môi trường (.env &amp; credentials)</h2>
-      <div id="config-list">Đang tải...</div>
-    </section>
-
-    <section class="card">
-      <h2>Kết nối dịch vụ</h2>
-      <div id="checks-list">Đang tải...</div>
-    </section>
+    </details>
   </main>
 
-  <script>
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module">
+    import { apiGet, apiPost, apiPut } from '/js/api.js';
+    import { VIETNAM_BANKS, buildVietQrUrl } from '/js/banks.js';
+    import { initThemeToggle } from '/js/theme.js';
+
+    const AUTH_ERROR_MESSAGES = {
+      oauth_denied: 'Bạn đã hủy đăng nhập Google.',
+      invalid_state: 'Phiên xác thực OAuth không hợp lệ hoặc đã hết hạn. Vui lòng thử lại.',
+      missing_email: 'Không lấy được địa chỉ email từ tài khoản Google.',
+      callback_failed: 'Đăng nhập Google thất bại. Vui lòng kiểm tra Authorized redirect URIs trên Google Cloud Console và thử lại.',
+    };
+
     const CONFIG_LABELS = {
       hasServiceAccountFile: 'File Service Account JSON',
       hasOAuthClientFile: 'File Google OAuth Client JSON',
@@ -177,6 +183,25 @@
       hasGeminiApiKey: 'Biến GEMINI_API_KEY',
     };
 
+    const themeToggleBtn = document.getElementById('theme-toggle');
+    const headerAuth = document.getElementById('header-auth');
+    const authErrorBanner = document.getElementById('auth-error-banner');
+    const guestCard = document.getElementById('guest-card');
+    const oauthRedirectUriEl = document.getElementById('oauth-redirect-uri');
+    const copyUriBtn = document.getElementById('copy-uri-btn');
+    const profileCard = document.getElementById('profile-card');
+    const profileForm = document.getElementById('profile-form');
+    const displayNameInput = document.getElementById('display_name');
+    const bankBinSelect = document.getElementById('bank_bin');
+    const bankAccountInput = document.getElementById('bank_account');
+    const bankOwnerInput = document.getElementById('bank_owner');
+    const saveProfileBtn = document.getElementById('save-profile-btn');
+    const accountEmailHint = document.getElementById('account-email-hint');
+    const qrEmpty = document.getElementById('qr-empty');
+    const qrPlate = document.getElementById('qr-plate');
+    const qrPreview = document.getElementById('qr-preview');
+    const qrCaption = document.getElementById('qr-caption');
+
     const overallBadge = document.getElementById('overall-badge');
     const checkedAt = document.getElementById('checked-at');
     const saEmailEl = document.getElementById('sa-email');
@@ -184,21 +209,161 @@
     const configList = document.getElementById('config-list');
     const checksList = document.getElementById('checks-list');
     const refreshBtn = document.getElementById('refresh-btn');
+    const toastEl = document.getElementById('toast');
 
     let currentSaEmail = '';
+    let toastTimer = null;
 
-    function createRow(label, badgeText, badgeClass, detailText) {
+    initThemeToggle(themeToggleBtn);
+
+    function showToast(message, type = 'ok') {
+      toastEl.textContent = message;
+      toastEl.className = `toast show ${type}`;
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toastEl.className = 'toast';
+      }, 2800);
+    }
+
+    function populateBanks() {
+      VIETNAM_BANKS.forEach((bank) => {
+        const option = document.createElement('option');
+        option.value = bank.bin;
+        option.textContent = `${bank.name} (${bank.code})`;
+        bankBinSelect.appendChild(option);
+      });
+    }
+
+    function showAuthErrorFromUrl() {
+      const params = new URLSearchParams(window.location.search);
+      const errCode = params.get('auth_error');
+      if (!errCode) return;
+      authErrorBanner.textContent = AUTH_ERROR_MESSAGES[errCode] || `Lỗi đăng nhập: ${errCode}`;
+      authErrorBanner.classList.remove('hidden');
+      params.delete('auth_error');
+      const nextUrl = `${window.location.pathname}${params.toString() ? `?${params.toString()}` : ''}`;
+      window.history.replaceState({}, '', nextUrl);
+    }
+
+    function updateQrPreview() {
+      const url = buildVietQrUrl({
+        bankBin: bankBinSelect.value,
+        bankAccount: bankAccountInput.value,
+        bankOwner: bankOwnerInput.value,
+        amount: 50000,
+        addInfo: 'SplitBill test QR',
+      });
+
+      if (!url) {
+        qrPreview.removeAttribute('src');
+        qrPlate.classList.add('hidden');
+        qrCaption.classList.add('hidden');
+        qrEmpty.classList.remove('hidden');
+        return;
+      }
+
+      qrPreview.src = url;
+      qrEmpty.classList.add('hidden');
+      qrPlate.classList.remove('hidden');
+      qrCaption.classList.remove('hidden');
+    }
+
+    function renderHeader(account) {
+      headerAuth.replaceChildren();
+      if (!account) {
+        const loginLink = document.createElement('a');
+        loginLink.className = 'btn btn-primary btn-sm';
+        loginLink.href = '/api/auth/google';
+        loginLink.textContent = 'Đăng nhập';
+        headerAuth.appendChild(loginLink);
+        return;
+      }
+
+      const menu = document.createElement('div');
+      menu.className = 'user-menu';
+
+      if (account.avatar_url) {
+        const img = document.createElement('img');
+        img.className = 'avatar';
+        img.src = account.avatar_url;
+        img.alt = account.display_name || 'Avatar';
+        img.referrerPolicy = 'no-referrer';
+        menu.appendChild(img);
+      } else {
+        const fb = document.createElement('div');
+        fb.className = 'avatar-fallback';
+        fb.textContent = (account.display_name || account.email || 'U').charAt(0).toUpperCase();
+        menu.appendChild(fb);
+      }
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'user-name';
+      nameEl.textContent = account.display_name || account.email;
+      menu.appendChild(nameEl);
+
+      const logoutBtn = document.createElement('button');
+      logoutBtn.type = 'button';
+      logoutBtn.className = 'btn btn-ghost btn-sm';
+      logoutBtn.textContent = 'Đăng xuất';
+      logoutBtn.addEventListener('click', async () => {
+        try {
+          await apiPost('/api/auth/logout');
+          showToast('Đã đăng xuất.');
+          await loadAuthState();
+        } catch (err) {
+          showToast(err.message, 'error');
+        }
+      });
+      menu.appendChild(logoutBtn);
+
+      headerAuth.appendChild(menu);
+    }
+
+    function fillProfileForm(account) {
+      displayNameInput.value = account.display_name || '';
+      bankBinSelect.value = account.bank_bin || '';
+      bankAccountInput.value = account.bank_account || '';
+      bankOwnerInput.value = account.bank_owner || '';
+      accountEmailHint.textContent = account.email || '';
+      updateQrPreview();
+    }
+
+    async function loadAuthState() {
+      try {
+        const data = await apiGet('/api/auth/me');
+        if (data.oauthRedirectUri) {
+          oauthRedirectUriEl.textContent = data.oauthRedirectUri;
+        }
+        renderHeader(data.authenticated ? data.account : null);
+        if (data.authenticated && data.account) {
+          guestCard.classList.add('hidden');
+          profileCard.classList.remove('hidden');
+          fillProfileForm(data.account);
+        } else {
+          profileCard.classList.add('hidden');
+          guestCard.classList.remove('hidden');
+        }
+      } catch (err) {
+        renderHeader(null);
+        guestCard.classList.remove('hidden');
+        profileCard.classList.add('hidden');
+        showToast(err.message, 'error');
+      }
+    }
+
+    function createStatusRow(label, badgeText, badgeClass, detailText) {
       const row = document.createElement('div');
       row.className = 'row';
 
       const left = document.createElement('div');
-      const strong = document.createElement('strong');
-      strong.textContent = label;
-      left.appendChild(strong);
+      const title = document.createElement('div');
+      title.className = 'row-title';
+      title.textContent = label;
+      left.appendChild(title);
 
       if (detailText) {
         const detail = document.createElement('div');
-        detail.className = 'detail';
+        detail.className = 'row-detail';
         detail.textContent = detailText;
         left.appendChild(detail);
       }
@@ -217,13 +382,11 @@
       overallBadge.textContent = 'Đang kiểm tra...';
 
       try {
-        const res = await fetch('/api/health');
-        const data = await res.json();
-
+        const data = await apiGet('/api/health');
         const isOk = data.status === 'ok';
         overallBadge.className = `badge ${isOk ? 'ok' : 'warn'}`;
-        overallBadge.textContent = isOk ? 'Sẵn sàng (OK)' : 'Chưa đủ cấu hình (Degraded)';
-        checkedAt.textContent = `Cập nhật lúc: ${new Date(data.timestamp).toLocaleString('vi-VN')}`;
+        overallBadge.textContent = isOk ? 'Sẵn sàng' : 'Chưa đủ cấu hình';
+        checkedAt.textContent = `Cập nhật: ${new Date(data.timestamp).toLocaleString('vi-VN')}`;
 
         currentSaEmail = data.serviceAccountEmail || '';
         saEmailEl.textContent = currentSaEmail || 'Không tìm thấy file Service Account JSON';
@@ -232,54 +395,89 @@
         configList.replaceChildren();
         Object.entries(CONFIG_LABELS).forEach(([key, label]) => {
           const ok = Boolean(data.config?.[key]);
-          configList.appendChild(
-            createRow(label, ok ? 'Đã có' : 'Thiếu', ok ? 'ok' : 'warn')
-          );
+          configList.appendChild(createStatusRow(label, ok ? 'Đã có' : 'Thiếu', ok ? 'ok' : 'warn'));
         });
 
         checksList.replaceChildren();
         const sheets = data.checks?.sheets || {};
         checksList.appendChild(
-          createRow(
+          createStatusRow(
             'Google Sheets',
             sheets.ok ? 'Kết nối OK' : 'Chưa kết nối',
             sheets.ok ? 'ok' : 'err',
             sheets.ok
-              ? `File: ${sheets.title} | Tabs: ${(sheets.tabs || []).join(', ')}`
+              ? `File: ${sheets.title} · Tabs: ${(sheets.tabs || []).join(', ')}`
               : sheets.message || sheets.reason || 'Lỗi không xác định'
           )
         );
 
         const drive = data.checks?.drive || {};
         checksList.appendChild(
-          createRow(
+          createStatusRow(
             'Google Drive',
             drive.ok ? 'Kết nối OK' : 'Chưa kết nối',
             drive.ok ? 'ok' : 'err',
             drive.ok
-              ? `Thư mục: ${drive.folderName} | Quyền ghi: ${drive.canAddChildren ? 'Có' : 'Không'}`
+              ? `Thư mục: ${drive.folderName} · Quyền ghi: ${drive.canAddChildren ? 'Có' : 'Không'}`
               : drive.message || drive.reason || 'Lỗi không xác định'
           )
         );
       } catch (err) {
         overallBadge.className = 'badge err';
-        overallBadge.textContent = 'Lỗi kết nối API';
+        overallBadge.textContent = 'Lỗi API';
         checkedAt.textContent = err.message;
       }
     }
+
+    profileForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      saveProfileBtn.disabled = true;
+      try {
+        const res = await apiPut('/api/auth/profile', {
+          display_name: displayNameInput.value.trim(),
+          bank_bin: bankBinSelect.value,
+          bank_account: bankAccountInput.value.trim(),
+          bank_owner: bankOwnerInput.value.trim().toUpperCase(),
+        });
+        fillProfileForm(res.account);
+        renderHeader(res.account);
+        showToast('Đã lưu hồ sơ ngân hàng VietQR.');
+      } catch (err) {
+        showToast(err.message, 'error');
+      } finally {
+        saveProfileBtn.disabled = false;
+      }
+    });
+
+    [bankBinSelect, bankAccountInput, bankOwnerInput].forEach((el) => {
+      el.addEventListener('input', updateQrPreview);
+      el.addEventListener('change', updateQrPreview);
+    });
+
+    copyUriBtn.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(oauthRedirectUriEl.textContent || '');
+        showToast('Đã sao chép OAuth Callback URI.');
+      } catch {
+        showToast('Không thể sao chép.', 'error');
+      }
+    });
 
     copyBtn.addEventListener('click', async () => {
       if (!currentSaEmail) return;
       try {
         await navigator.clipboard.writeText(currentSaEmail);
-        copyBtn.textContent = 'Đã sao chép';
-        setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1500);
+        showToast('Đã sao chép Service Account Email.');
       } catch {
-        copyBtn.textContent = 'Lỗi sao chép';
+        showToast('Không thể sao chép.', 'error');
       }
     });
 
     refreshBtn.addEventListener('click', loadHealth);
+
+    populateBanks();
+    showAuthErrorFromUrl();
+    loadAuthState();
     loadHealth();
   </script>
 </body>
