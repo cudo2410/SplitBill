@@ -1,0 +1,19 @@
+{
+  "name": "splitbill",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Web app chia hóa đơn mua sắm với AI quét hóa đơn Gemini, Google Sheets DB và Google Drive storage",
+  "scripts": {
+    "start": "node server/index.js",
+    "dev": "node --watch server/index.js"
+  },
+  "dependencies": {
+    "@google/genai": "^3.12.0",
+    "cookie-session": "^2.1.1",
+    "dotenv": "^18.0.10",
+    "express": "^5.3.0",
+    "googleapis": "^191.0.0",
+    "multer": "^2.5.0"
+  }
+}

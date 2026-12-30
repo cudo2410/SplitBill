@@ -1,0 +1,76 @@
+import path from 'node:path';
+import express from 'express';
+import cookieSession from 'cookie-session';
+import { config, ROOT_DIR, getConfigStatus } from './config.js';
+import { getServiceAccountEmail } from './services/googleAuth.js';
+import { checkSheetsHealth } from './services/sheets.js';
+import { checkDriveHealth } from './services/drive.js';
+
+const app = express();
+
+app.set('trust proxy', 1);
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true }));
+
+app.use(
+  cookieSession({
+    name: 'splitbill_sid',
+    keys: [config.sessionSecret],
+    maxAge: 30 * 24 * 60 * 60 * 1000,
+    httpOnly: true,
+    sameSite: 'lax',
+    secure: config.baseUrl.startsWith('https://'),
+  })
+);
+
+app.use(express.static(path.join(ROOT_DIR, 'public')));
+
+app.get('/api/health', async (_req, res) => {
+  const [sheets, drive] = await Promise.all([
+    checkSheetsHealth().catch((err) => ({
+      ok: false,
+      reason: 'unexpected_error',
+      message: err?.message || 'Lỗi không xác định khi kiểm tra Google Sheets.',
+    })),
+    checkDriveHealth().catch((err) => ({
+      ok: false,
+      reason: 'unexpected_error',
+      message: err?.message || 'Lỗi không xác định khi kiểm tra Google Drive.',
+    })),
+  ]);
+
+  res.status(200).json({
+    status: sheets.ok && drive.ok ? 'ok' : 'degraded',
+    timestamp: new Date().toISOString(),
+    config: getConfigStatus(),
+    serviceAccountEmail: getServiceAccountEmail(),
+    checks: {
+      sheets,
+      drive,
+    },
+  });
+});
+
+app.use('/api', (_req, res) => {
+  res.status(404).json({ error: 'API endpoint không tồn tại.' });
+});
+
+app.use((err, req, res, _next) => {
+  if (req.path.startsWith('/api')) {
+    const status = err?.status || err?.statusCode || 500;
+    return res.status(status).json({
+      error: err?.message || 'Đã xảy ra lỗi máy chủ.',
+    });
+  }
+  return res.status(500).send('Đã xảy ra lỗi máy chủ.');
+});
+
+app.listen(config.port, () => {
+  const saEmail = getServiceAccountEmail();
+  console.log(`SplitBill server đang chạy tại ${config.baseUrl}`);
+  if (saEmail) {
+    console.log(`Service Account Email: ${saEmail}`);
+  } else {
+    console.log('Chưa đọc được Service Account Email (kiểm tra GOOGLE_SERVICE_ACCOUNT_FILE).');
+  }
+});

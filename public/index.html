@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SplitBill — Trạng thái hệ thống</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f5f7fb;
+      --card: #ffffff;
+      --text: #111827;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --ok-bg: #ecfdf5;
+      --ok-text: #065f46;
+      --warn-bg: #fffbeb;
+      --warn-text: #92400e;
+      --err-bg: #fef2f2;
+      --err-text: #991b1b;
+      --accent: #2563eb;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 20px 16px 40px;
+    }
+
+    .container {
+      max-width: 720px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      margin: 0;
+      font-size: 1.75rem;
+    }
+
+    header p {
+      margin: 6px 0 0;
+      color: var(--muted);
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 16px 18px;
+      margin-bottom: 14px;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    }
+
+    .card h2 {
+      margin: 0 0 12px;
+      font-size: 1.05rem;
+    }
+
+    .row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      padding: 8px 0;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .row:last-child { border-bottom: none; }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .badge.err { background: var(--err-bg); color: var(--err-text); }
+
+    .email-box {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      margin-top: 8px;
+    }
+
+    code {
+      background: #f3f4f6;
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      word-break: break-all;
+    }
+
+    button {
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 500;
+      cursor: pointer;
+    }
+
+    button.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .detail {
+      color: var(--muted);
+      font-size: 0.85rem;
+      margin-top: 4px;
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <header>
+      <h1>SplitBill</h1>
+      <p>Phase 1 — Kiểm tra nền tảng Backend, Google Sheets &amp; Google Drive</p>
+    </header>
+
+    <section class="card">
+      <div class="row" style="border-bottom: none; padding: 0;">
+        <div>
+          <strong>Trạng thái tổng thể:</strong>
+          <span id="overall-badge" class="badge warn">Đang kiểm tra...</span>
+          <div id="checked-at" class="detail"></div>
+        </div>
+        <button id="refresh-btn" class="primary" type="button">Kiểm tra lại</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Service Account Email (cấp quyền Editor)</h2>
+      <p class="detail" style="margin-top: 0;">
+        Share quyền <strong>Editor</strong> cho email bên dưới trên cả Google Sheet database và thư mục gốc Google Drive.
+      </p>
+      <div class="email-box">
+        <code id="sa-email">Đang tải...</code>
+        <button id="copy-btn" type="button" disabled>Sao chép</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Cấu hình môi trường (.env &amp; credentials)</h2>
+      <div id="config-list">Đang tải...</div>
+    </section>
+
+    <section class="card">
+      <h2>Kết nối dịch vụ</h2>
+      <div id="checks-list">Đang tải...</div>
+    </section>
+  </main>
+
+  <script>
+    const CONFIG_LABELS = {
+      hasServiceAccountFile: 'File Service Account JSON',
+      hasOAuthClientFile: 'File Google OAuth Client JSON',
+      hasSpreadsheetId: 'Biến SPREADSHEET_ID',
+      hasDriveRootFolderId: 'Biến DRIVE_ROOT_FOLDER_ID',
+      hasGeminiApiKey: 'Biến GEMINI_API_KEY',
+    };
+
+    const overallBadge = document.getElementById('overall-badge');
+    const checkedAt = document.getElementById('checked-at');
+    const saEmailEl = document.getElementById('sa-email');
+    const copyBtn = document.getElementById('copy-btn');
+    const configList = document.getElementById('config-list');
+    const checksList = document.getElementById('checks-list');
+    const refreshBtn = document.getElementById('refresh-btn');
+
+    let currentSaEmail = '';
+
+    function createRow(label, badgeText, badgeClass, detailText) {
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const left = document.createElement('div');
+      const strong = document.createElement('strong');
+      strong.textContent = label;
+      left.appendChild(strong);
+
+      if (detailText) {
+        const detail = document.createElement('div');
+        detail.className = 'detail';
+        detail.textContent = detailText;
+        left.appendChild(detail);
+      }
+
+      const badge = document.createElement('span');
+      badge.className = `badge ${badgeClass}`;
+      badge.textContent = badgeText;
+
+      row.appendChild(left);
+      row.appendChild(badge);
+      return row;
+    }
+
+    async function loadHealth() {
+      overallBadge.className = 'badge warn';
+      overallBadge.textContent = 'Đang kiểm tra...';
+
+      try {
+        const res = await fetch('/api/health');
+        const data = await res.json();
+
+        const isOk = data.status === 'ok';
+        overallBadge.className = `badge ${isOk ? 'ok' : 'warn'}`;
+        overallBadge.textContent = isOk ? 'Sẵn sàng (OK)' : 'Chưa đủ cấu hình (Degraded)';
+        checkedAt.textContent = `Cập nhật lúc: ${new Date(data.timestamp).toLocaleString('vi-VN')}`;
+
+        currentSaEmail = data.serviceAccountEmail || '';
+        saEmailEl.textContent = currentSaEmail || 'Không tìm thấy file Service Account JSON';
+        copyBtn.disabled = !currentSaEmail;
+
+        configList.replaceChildren();
+        Object.entries(CONFIG_LABELS).forEach(([key, label]) => {
+          const ok = Boolean(data.config?.[key]);
+          configList.appendChild(
+            createRow(label, ok ? 'Đã có' : 'Thiếu', ok ? 'ok' : 'warn')
+          );
+        });
+
+        checksList.replaceChildren();
+        const sheets = data.checks?.sheets || {};
+        checksList.appendChild(
+          createRow(
+            'Google Sheets',
+            sheets.ok ? 'Kết nối OK' : 'Chưa kết nối',
+            sheets.ok ? 'ok' : 'err',
+            sheets.ok
+              ? `File: ${sheets.title} | Tabs: ${(sheets.tabs || []).join(', ')}`
+              : sheets.message || sheets.reason || 'Lỗi không xác định'
+          )
+        );
+
+        const drive = data.checks?.drive || {};
+        checksList.appendChild(
+          createRow(
+            'Google Drive',
+            drive.ok ? 'Kết nối OK' : 'Chưa kết nối',
+            drive.ok ? 'ok' : 'err',
+            drive.ok
+              ? `Thư mục: ${drive.folderName} | Quyền ghi: ${drive.canAddChildren ? 'Có' : 'Không'}`
+              : drive.message || drive.reason || 'Lỗi không xác định'
+          )
+        );
+      } catch (err) {
+        overallBadge.className = 'badge err';
+        overallBadge.textContent = 'Lỗi kết nối API';
+        checkedAt.textContent = err.message;
+      }
+    }
+
+    copyBtn.addEventListener('click', async () => {
+      if (!currentSaEmail) return;
+      try {
+        await navigator.clipboard.writeText(currentSaEmail);
+        copyBtn.textContent = 'Đã sao chép';
+        setTimeout(() => { copyBtn.textContent = 'Sao chép'; }, 1500);
+      } catch {
+        copyBtn.textContent = 'Lỗi sao chép';
+      }
+    });
+
+    refreshBtn.addEventListener('click', loadHealth);
+    loadHealth();
+  </script>
+</body>
+</html>
