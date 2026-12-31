@@ -30,8 +30,8 @@ export const config = {
   spreadsheetId: (process.env.SPREADSHEET_ID || '').trim(),
   driveRootFolderId: (process.env.DRIVE_ROOT_FOLDER_ID || '').trim(),
   geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
-  geminiModelDefault: (process.env.GEMINI_MODEL_DEFAULT || 'gemini-2.5-flash').trim(),
-  geminiModelPro: (process.env.GEMINI_MODEL_PRO || 'gemini-2.5-pro').trim(),
+  geminiModelDefault: (process.env.GEMINI_MODEL_DEFAULT || 'gemini-helium').trim(),
+  geminiModelPro: (process.env.GEMINI_MODEL_PRO || 'gemini-4-neon').trim(),
 };
 
 export function getConfigStatus() {
