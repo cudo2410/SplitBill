@@ -22,15 +22,6 @@ const AUTH_ERROR_MESSAGES = {
     'Đăng nhập Google thất bại. Vui lòng kiểm tra Authorized redirect URIs trên Google Cloud Console và thử lại.',
 };
 
-const CONFIG_LABELS = {
-  hasServiceAccountFile: 'File Service Account JSON',
-  hasOAuthClientFile: 'File Google OAuth Client JSON',
-  hasSpreadsheetId: 'Biến SPREADSHEET_ID',
-  hasDriveRootFolderId: 'Biến DRIVE_ROOT_FOLDER_ID',
-  hasDriveOAuthRefreshToken: 'Token Drive OAuth (upload ảnh)',
-  hasGeminiApiKey: 'Biến GEMINI_API_KEY',
-};
-
 const topbarEl = document.querySelector('header.topbar');
 const brandHomeLink = document.getElementById('brand-home-link');
 const topbarNav = document.getElementById('topbar-nav');
@@ -111,22 +102,10 @@ const qrPlate = document.getElementById('qr-plate');
 const qrPreview = document.getElementById('qr-preview');
 const qrCaption = document.getElementById('qr-caption');
 
-// Health check
-const overallBadge = document.getElementById('overall-badge');
-const checkedAt = document.getElementById('checked-at');
-const oauthRedirectUriEl = document.getElementById('oauth-redirect-uri');
-const copyUriBtn = document.getElementById('copy-uri-btn');
-const saEmailEl = document.getElementById('sa-email');
-const copyBtn = document.getElementById('copy-btn');
-const configList = document.getElementById('config-list');
-const checksList = document.getElementById('checks-list');
-const refreshBtn = document.getElementById('refresh-btn');
-
 const toastEl = document.getElementById('toast');
 
 let currentAccount = null;
 let authResolved = false;
-let currentSaEmail = '';
 let toastTimer = null;
 let permSyncTimer = null;
 let lastConfirmedPerm = null;
@@ -907,9 +886,6 @@ function showAuthErrorFromUrl() {
 async function loadAuthState() {
   try {
     const data = await apiGet('/api/auth/me');
-    if (data.oauthRedirectUri) {
-      oauthRedirectUriEl.textContent = data.oauthRedirectUri;
-    }
     currentAccount = data.authenticated ? data.account : null;
     authResolved = true;
     homeLoadingSkeleton?.classList.add('hidden');
@@ -959,112 +935,9 @@ async function loadAuthState() {
   }
 }
 
-function createStatusRow(label, badgeText, badgeClass, detailText) {
-  const row = document.createElement('div');
-  row.className = 'row';
-
-  const left = document.createElement('div');
-  const title = document.createElement('div');
-  title.className = 'row-title';
-  title.textContent = label;
-  left.appendChild(title);
-
-  if (detailText) {
-    const detail = document.createElement('div');
-    detail.className = 'row-detail';
-    detail.textContent = detailText;
-    left.appendChild(detail);
-  }
-
-  const badge = document.createElement('span');
-  badge.className = `badge ${badgeClass}`;
-  badge.textContent = badgeText;
-
-  row.appendChild(left);
-  row.appendChild(badge);
-  return row;
-}
-
-async function loadHealth() {
-  overallBadge.className = 'badge warn';
-  overallBadge.textContent = 'Đang kiểm tra...';
-
-  try {
-    const data = await apiGet('/api/health');
-    const isOk = data.status === 'ok';
-    overallBadge.className = `badge ${isOk ? 'ok' : 'warn'}`;
-    overallBadge.textContent = isOk ? 'Sẵn sàng' : 'Chưa đủ cấu hình';
-    checkedAt.textContent = `Cập nhật: ${new Date(data.timestamp).toLocaleString('vi-VN')}`;
-
-    currentSaEmail = data.serviceAccountEmail || '';
-    saEmailEl.textContent = currentSaEmail || 'Không tìm thấy file Service Account JSON';
-    copyBtn.disabled = !currentSaEmail;
-
-    configList.replaceChildren();
-    Object.entries(CONFIG_LABELS).forEach(([key, label]) => {
-      const ok = Boolean(data.config?.[key]);
-      configList.appendChild(createStatusRow(label, ok ? 'Đã có' : 'Thiếu', ok ? 'ok' : 'warn'));
-    });
-
-    checksList.replaceChildren();
-    const sheets = data.checks?.sheets || {};
-    checksList.appendChild(
-      createStatusRow(
-        'Google Sheets',
-        sheets.ok ? 'Kết nối OK' : 'Chưa kết nối',
-        sheets.ok ? 'ok' : 'err',
-        sheets.ok
-          ? `File: ${sheets.title} - Tabs: ${(sheets.tabs || []).join(', ')}`
-          : sheets.message || sheets.reason || 'Lỗi không xác định'
-      )
-    );
-
-    const drive = data.checks?.drive || {};
-    const driveModeLabel = drive.authMode === 'oauth_user'
-      ? 'OAuth 5TB/Cá nhân'
-      : 'Service Account - chỉ đọc/tạo thư mục';
-    checksList.appendChild(
-      createStatusRow(
-        'Google Drive',
-        drive.ok ? 'Kết nối OK' : 'Chưa kết nối',
-        drive.ok ? 'ok' : 'err',
-        drive.ok
-          ? `Thư mục: ${drive.folderName} - Chế độ: ${driveModeLabel} - Quyền ghi: ${drive.canAddChildren ? 'Có' : 'Không'}`
-          : drive.message || drive.reason || 'Lỗi không xác định'
-      )
-    );
-  } catch (err) {
-    overallBadge.className = 'badge err';
-    overallBadge.textContent = 'Lỗi API';
-    checkedAt.textContent = err.message;
-  }
-}
-
-copyUriBtn.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(oauthRedirectUriEl.textContent || '');
-    showToast('Đã sao chép OAuth Callback URI.');
-  } catch {
-    showToast('Không thể sao chép.', 'error');
-  }
-});
-
-copyBtn.addEventListener('click', async () => {
-  if (!currentSaEmail) return;
-  try {
-    await navigator.clipboard.writeText(currentSaEmail);
-    showToast('Đã sao chép Service Account Email.');
-  } catch {
-    showToast('Không thể sao chép.', 'error');
-  }
-});
-
-refreshBtn.addEventListener('click', loadHealth);
-
 // Init
 populateBanks();
 showAuthErrorFromUrl();
 renderRecentViewed();
 switchTab(getTabFromUrl(), { pushUrl: false, animateIndicator: false });
 loadAuthState();
-loadHealth();
