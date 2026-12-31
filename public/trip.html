@@ -213,6 +213,17 @@
         Bạn đang ở chế độ <strong>Chỉ xem</strong> - chủ phòng kiểm soát quyền chỉnh sửa từ máy chủ.
       </div>
 
+      <section id="claim-identity-bar" class="claim-banner hidden" aria-label="Nhận diện thành viên trong cuộc vui">
+        <span class="claim-banner-text">
+          Bạn có mặt trong cuộc vui này? Chọn tên để lưu vào "Cuộc vui của bạn" và đồng bộ VietQR:
+        </span>
+        <div class="claim-banner-controls">
+          <label class="visually-hidden" for="claim-member-select">Chọn tên của bạn</label>
+          <select id="claim-member-select" class="form-control claim-select"></select>
+          <button id="claim-member-btn" class="btn btn-primary btn-sm" type="button">Xác nhận là tôi</button>
+        </div>
+      </section>
+
       <div id="trip-grid" class="trip-grid">
         <!-- Left column: Search + Dropdown Filter + Inline Spreadsheet Expense Table -->
         <div class="trip-col">
@@ -457,6 +468,8 @@
           </div>
           <div id="detail-bank-info" class="detail-bank-info"></div>
         </div>
+
+        <div id="detail-claim-box" class="detail-claim-box hidden"></div>
       </div>
 
       <div class="dialog-footer">

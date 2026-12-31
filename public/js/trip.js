@@ -1,4 +1,4 @@
-import { apiGet, apiPost, apiPut, apiPatch } from './api.js';
+import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './api.js';
 import { initThemeToggle } from './theme.js';
 import { enhanceDialog, openModal, closeModal } from './dialog.js';
 import { renderUserMenu } from './user-menu.js';
@@ -200,8 +200,13 @@ const viewerZoomResetBtn = document.getElementById('viewer-zoom-reset');
 const viewerZoomInBtn = document.getElementById('viewer-zoom-in');
 
 const toastEl = document.getElementById('toast');
+const claimIdentityBar = document.getElementById('claim-identity-bar');
+const claimMemberSelect = document.getElementById('claim-member-select');
+const claimMemberBtn = document.getElementById('claim-member-btn');
+const detailClaimBox = document.getElementById('detail-claim-box');
 
 let toastTimer = null;
+let currentAccount = null;
 let currentCode = '';
 let currentTrip = null;
 let currentSummary = null;
@@ -2021,13 +2026,26 @@ function renderSettlementTable() {
 
     const th = document.createElement('th');
     th.scope = 'row';
+    const nameWrap = document.createElement('div');
+    nameWrap.className = 'member-name-wrap';
     const nameBtn = document.createElement('button');
     nameBtn.type = 'button';
     nameBtn.className = 'member-name-btn';
     nameBtn.textContent = getMemberShortName(m.id);
     nameBtn.title = `${m.name} - Bấm để xem chi tiết`;
     nameBtn.addEventListener('click', () => openBreakdownModal(m));
-    th.appendChild(nameBtn);
+    nameWrap.appendChild(nameBtn);
+    if (
+      currentAccount &&
+      m.linked_account_id &&
+      m.linked_account_id === currentAccount.account_id
+    ) {
+      const meBadge = document.createElement('span');
+      meBadge.className = 'me-pill';
+      meBadge.textContent = 'Bạn';
+      nameWrap.appendChild(meBadge);
+    }
+    th.appendChild(nameWrap);
     tr.appendChild(th);
 
     const tdPaid = document.createElement('td');
@@ -2210,6 +2228,7 @@ function renderAll() {
 
   renderFilterDropdown();
   renderStatsMetaBar();
+  renderClaimBar();
   renderExpenseTable();
   renderSettlementTable();
   renderTransfers();
@@ -2218,6 +2237,96 @@ function renderAll() {
   errorCard.classList.add('hidden');
   tripContent.classList.remove('hidden');
 }
+
+// ===== Claim Identity ("Tôi là [Tên]") =====
+function getCurrentClaimedMember() {
+  if (!currentAccount || !currentTrip) return null;
+  const accountId = currentAccount.account_id;
+  return (
+    getMembers().find(
+      (m) => String(m?.linked_account_id || '').trim() === accountId,
+    ) || null
+  );
+}
+
+function getUnclaimedMembers() {
+  return getMembers().filter(
+    (m) => !m.is_owner && !String(m?.linked_account_id || '').trim(),
+  );
+}
+
+function renderClaimBar() {
+  if (!claimIdentityBar || !currentTrip || !currentAccount) {
+    claimIdentityBar?.classList.add('hidden');
+    return;
+  }
+  const claimed = getCurrentClaimedMember();
+  const unclaimed = getUnclaimedMembers();
+  if (claimed || unclaimed.length === 0) {
+    claimIdentityBar.classList.add('hidden');
+    return;
+  }
+
+  claimMemberSelect.replaceChildren();
+  unclaimed.forEach((m) => {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = m.name || getMemberShortName(m.id);
+    claimMemberSelect.appendChild(opt);
+  });
+  claimIdentityBar.classList.remove('hidden');
+}
+
+async function claimMemberById(memberId) {
+  if (!currentTrip || !currentAccount || !memberId) return false;
+  if (hasUnsavedChanges && canUserEdit()) {
+    await flushAutoSave({ silent: true });
+  }
+  const targetMember = getMemberById(memberId);
+  try {
+    const res = await apiPost(
+      `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/claim`,
+      { member_id: memberId },
+    );
+    currentTrip = res.trip;
+    tableRows = billsToTableRows(currentTrip?.data?.bills);
+    renderAll();
+    const label = targetMember ? getMemberShortName(targetMember.id) : 'bạn';
+    showToast(`Đã liên kết tài khoản với "${label}".`);
+    return true;
+  } catch (err) {
+    showToast(err.message || 'Không thể liên kết thành viên.', 'error');
+    return false;
+  }
+}
+
+async function unclaimCurrentMember() {
+  if (!currentTrip || !currentAccount) return false;
+  if (hasUnsavedChanges && canUserEdit()) {
+    await flushAutoSave({ silent: true });
+  }
+  try {
+    const res = await apiDelete(
+      `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/claim`,
+    );
+    currentTrip = res.trip;
+    tableRows = billsToTableRows(currentTrip?.data?.bills);
+    renderAll();
+    showToast('Đã hủy liên kết khỏi thành viên.');
+    return true;
+  } catch (err) {
+    showToast(err.message || 'Không thể hủy liên kết.', 'error');
+    return false;
+  }
+}
+
+claimMemberBtn.addEventListener('click', async () => {
+  const selectedId = claimMemberSelect.value;
+  if (!selectedId) return;
+  claimMemberBtn.disabled = true;
+  await claimMemberById(selectedId);
+  claimMemberBtn.disabled = false;
+});
 
 // ===== Inline Edit Trip Title =====
 function openTripTitleEditor() {
@@ -2527,6 +2636,63 @@ function openBreakdownModal(memberSummary) {
   }
 
   detailEditBankBtn.classList.toggle('hidden', !canUserEdit());
+
+  detailClaimBox.replaceChildren();
+  const memberLinkedId = String(memberSummary.linked_account_id || '').trim();
+  const isMe = Boolean(currentAccount && memberLinkedId === currentAccount.account_id);
+  const currentClaim = getCurrentClaimedMember();
+  const shortName = getMemberShortName(memberSummary.id);
+
+  if (!currentAccount && !memberSummary.is_owner && !memberLinkedId) {
+    const returnTo = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+    const hint = document.createElement('span');
+    hint.className = 'detail-claim-text';
+    hint.textContent = `Bạn là ${shortName}?`;
+    const loginLink = document.createElement('a');
+    loginLink.className = 'btn btn-primary btn-sm';
+    loginLink.href = `/login.html?returnTo=${returnTo}`;
+    loginLink.textContent = `Đăng nhập để nhận diện`;
+    detailClaimBox.appendChild(hint);
+    detailClaimBox.appendChild(loginLink);
+    detailClaimBox.classList.remove('hidden');
+  } else if (currentAccount && !currentClaim && !memberSummary.is_owner && !memberLinkedId) {
+    const hint = document.createElement('span');
+    hint.className = 'detail-claim-text';
+    hint.textContent = 'Liên kết với tài khoản của bạn để lưu vào "Cuộc vui của bạn"';
+    const claimBtn = document.createElement('button');
+    claimBtn.type = 'button';
+    claimBtn.className = 'btn btn-primary btn-sm';
+    claimBtn.textContent = `Tôi là ${shortName}`;
+    claimBtn.addEventListener('click', async () => {
+      claimBtn.disabled = true;
+      const ok = await claimMemberById(memberSummary.id);
+      claimBtn.disabled = false;
+      if (ok) closeModal(breakdownDialog);
+    });
+    detailClaimBox.appendChild(hint);
+    detailClaimBox.appendChild(claimBtn);
+    detailClaimBox.classList.remove('hidden');
+  } else if (isMe && !memberSummary.is_owner) {
+    const hint = document.createElement('span');
+    hint.className = 'detail-claim-text';
+    hint.textContent = 'Đã liên kết với tài khoản của bạn';
+    const unclaimBtn = document.createElement('button');
+    unclaimBtn.type = 'button';
+    unclaimBtn.className = 'btn btn-danger-ghost btn-sm';
+    unclaimBtn.textContent = 'Hủy liên kết';
+    unclaimBtn.addEventListener('click', async () => {
+      unclaimBtn.disabled = true;
+      const ok = await unclaimCurrentMember();
+      unclaimBtn.disabled = false;
+      if (ok) closeModal(breakdownDialog);
+    });
+    detailClaimBox.appendChild(hint);
+    detailClaimBox.appendChild(unclaimBtn);
+    detailClaimBox.classList.remove('hidden');
+  } else {
+    detailClaimBox.classList.add('hidden');
+  }
+
   openModal(breakdownDialog);
 }
 
@@ -3438,10 +3604,19 @@ async function init() {
 
   const authPromise = apiGet('/api/auth/me')
     .then((authData) => {
-      renderHeader(authData.authenticated ? authData.account : null);
+      currentAccount = authData.authenticated ? authData.account : null;
+      renderHeader(currentAccount);
+      if (currentTrip) {
+        renderClaimBar();
+        renderSettlementTable();
+      }
     })
     .catch(() => {
+      currentAccount = null;
       renderHeader(null);
+      if (currentTrip) {
+        renderClaimBar();
+      }
     });
 
   if (!currentCode) {

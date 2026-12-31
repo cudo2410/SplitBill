@@ -1574,6 +1574,84 @@ body.is-resizing {
   gap: 8px;
 }
 
+/* ===== Claim Identity ("Tôi là [Tên]") ===== */
+.claim-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 16px;
+  padding: 12px 16px;
+  margin-bottom: 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-soft-text);
+  font-size: 0.86rem;
+}
+
+.claim-banner-text {
+  font-weight: 550;
+  line-height: 1.45;
+  flex: 1 1 260px;
+}
+
+.claim-banner-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.claim-select {
+  min-height: 34px;
+  min-width: 170px;
+  max-width: 240px;
+  width: auto;
+  padding: 4px 10px;
+  background: var(--surface);
+  color: var(--text);
+  border-color: var(--border-strong);
+  font-size: 0.84rem;
+}
+
+.member-name-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.me-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: var(--primary-soft);
+  color: var(--primary-soft-text);
+  white-space: nowrap;
+}
+
+.detail-claim-box {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background: var(--surface-subtle);
+  font-size: 0.84rem;
+}
+
+.detail-claim-text {
+  color: var(--text-secondary);
+  font-weight: 550;
+}
+
 /* ===== Receipt Dialog Header Actions & Floating Mini Progress Widget ===== */
 .dialog-header-actions {
   display: inline-flex;

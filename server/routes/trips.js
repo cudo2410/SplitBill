@@ -8,6 +8,8 @@ import {
   updateTripTitle,
   regenerateTripCode,
   saveTripData,
+  claimTripMember,
+  unclaimTripMember,
   deleteTrip,
   formatTripResponse,
 } from '../services/trips.js';
@@ -107,6 +109,31 @@ router.post(
 router.put('/code/:code/data', loadTripByCode, requireTripEdit, async (req, res, next) => {
   try {
     const updated = await saveTripData(req.trip, req.body || {});
+    return res.json({
+      ok: true,
+      trip: formatTripResponse(updated, req.tripAccess),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/code/:code/claim', requireAuth, loadTripByCode, async (req, res, next) => {
+  try {
+    const { member_id } = req.body || {};
+    const updated = await claimTripMember(req.trip, req.account, member_id);
+    return res.json({
+      ok: true,
+      trip: formatTripResponse(updated, req.tripAccess),
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.delete('/code/:code/claim', requireAuth, loadTripByCode, async (req, res, next) => {
+  try {
+    const updated = await unclaimTripMember(req.trip, req.account);
     return res.json({
       ok: true,
       trip: formatTripResponse(updated, req.tripAccess),

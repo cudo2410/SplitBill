@@ -594,3 +594,86 @@ export async function deleteTrip(tripBundle) {
 
   return { ok: true, trip_code: tripBundle.index.trip_code, trip_id: tripBundle.index.trip_id };
 }
+
+export async function claimTripMember(tripBundle, account, memberId) {
+  const accountId = String(account?.account_id || '').trim();
+  const targetId = String(memberId || '').trim();
+  if (!accountId) {
+    throw createHttpError('Vui lòng đăng nhập để thực hiện thao tác này.', 401);
+  }
+  if (!targetId) {
+    throw createHttpError('Vui lòng chọn thành viên bạn muốn liên kết.', 400);
+  }
+
+  const members = Array.isArray(tripBundle?.data?.members) ? tripBundle.data.members : [];
+  const targetMember = members.find((m) => String(m?.id || '').trim() === targetId);
+  if (!targetMember) {
+    throw createHttpError('Không tìm thấy thành viên trong cuộc vui này.', 404);
+  }
+
+  const existingClaim = members.find((m) => String(m?.linked_account_id || '').trim() === accountId);
+  if (existingClaim) {
+    if (String(existingClaim.id || '').trim() === targetId) {
+      return tripBundle;
+    }
+    throw createHttpError(
+      'Tài khoản của bạn đã được liên kết với một thành viên khác trong cuộc vui này.',
+      409
+    );
+  }
+
+  const targetLinked = String(targetMember.linked_account_id || '').trim();
+  if (targetMember.is_owner || (targetLinked && targetLinked !== accountId)) {
+    throw createHttpError('Thành viên này đã được liên kết với một tài khoản khác.', 409);
+  }
+
+  const hasAccountBank = Boolean(account.bank_bin && account.bank_account);
+  const nextMembers = members.map((m) => {
+    if (String(m?.id || '').trim() !== targetId) return m;
+    const updated = {
+      ...m,
+      linked_account_id: accountId,
+    };
+    if (hasAccountBank) {
+      updated.bank_bin = String(account.bank_bin).trim();
+      updated.bank_account = String(account.bank_account).replace(/\s+/g, '').trim();
+      updated.bank_owner = String(account.bank_owner || account.display_name || '')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .toUpperCase();
+    }
+    return updated;
+  });
+
+  return saveTripData(tripBundle, {
+    ...tripBundle.data,
+    members: nextMembers,
+  });
+}
+
+export async function unclaimTripMember(tripBundle, account) {
+  const accountId = String(account?.account_id || '').trim();
+  if (!accountId) {
+    throw createHttpError('Vui lòng đăng nhập để thực hiện thao tác này.', 401);
+  }
+
+  const members = Array.isArray(tripBundle?.data?.members) ? tripBundle.data.members : [];
+  const claimed = members.find((m) => String(m?.linked_account_id || '').trim() === accountId);
+  if (!claimed) {
+    throw createHttpError('Tài khoản của bạn chưa liên kết với thành viên nào trong cuộc vui này.', 404);
+  }
+  if (claimed.is_owner) {
+    throw createHttpError('Chủ phòng không thể hủy liên kết khỏi cuộc vui của mình.', 400);
+  }
+
+  const nextMembers = members.map((m) =>
+    String(m?.id || '').trim() === String(claimed.id || '').trim()
+      ? { ...m, linked_account_id: '' }
+      : m
+  );
+
+  return saveTripData(tripBundle, {
+    ...tripBundle.data,
+    members: nextMembers,
+  });
+}
