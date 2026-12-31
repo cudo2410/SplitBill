@@ -3,12 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>SplitBill - Chi tiết cuộc vui</title>
+  <title>Chi tiết cuộc vui - SplitBill</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <script src="/js/theme-init.js"></script>
   <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/trip.css" />
 </head>
 <body>
   <header class="topbar">
@@ -18,7 +19,15 @@
         <span>SplitBill</span>
       </a>
 
+      <nav class="topbar-nav" aria-label="Điều hướng chính">
+        <a class="nav-link" href="/">Trang chủ</a>
+        <a class="nav-link" href="/?tab=trips" aria-current="page">Cuộc vui của bạn</a>
+        <a class="nav-link" href="/?tab=friends">Hội chí cốt</a>
+        <a class="nav-link" href="/?tab=debts">Sổ nợ</a>
+      </nav>
+
       <div class="topbar-actions">
+        <button id="open-share-btn" class="btn btn-sm hidden" type="button">Chia sẻ</button>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Chuyển giao diện sáng/tối"></button>
         <div id="header-auth" class="header-auth">
           <span class="muted">Đang tải...</span>
@@ -28,13 +37,6 @@
   </header>
 
   <main class="container">
-    <a class="link-back" href="/">
-      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path d="m15 18-6-6 6-6"></path>
-      </svg>
-      <span>Về trang chủ</span>
-    </a>
-
     <section id="loading-card" class="card">
       <div class="muted">Đang tải thông tin cuộc vui...</div>
     </section>
@@ -46,49 +48,140 @@
     </section>
 
     <div id="trip-content" class="hidden">
-      <section class="card trip-header-card">
-        <div>
-          <h1 id="trip-title" class="mb-sm"></h1>
+      <section id="trip-subbar" class="card trip-subbar">
+        <div class="trip-subbar-left">
+          <h1 id="trip-title" class="trip-subbar-title"></h1>
           <div class="trip-meta">
             <span id="trip-code-pill" class="code-pill"></span>
             <span id="role-badge" class="badge neutral"></span>
             <span id="share-badge" class="badge neutral"></span>
-            <span id="trip-updated" class="muted"></span>
           </div>
         </div>
-
-        <div class="workspace-actions">
-          <button id="open-share-btn" class="btn hidden" type="button">Chia sẻ</button>
-        </div>
+        <span id="trip-updated" class="muted text-xs"></span>
       </section>
 
       <div id="readonly-notice" class="notice-box readonly hidden">
         Bạn đang ở chế độ <strong>Chỉ xem</strong> - chủ phòng kiểm soát quyền chỉnh sửa từ máy chủ.
       </div>
 
-      <section class="card">
-        <div class="card-header mb-sm">
-          <h2>Thành viên tham gia (<span id="member-count">0</span>)</h2>
-          <p class="subtitle">Danh sách người tham gia hiện tại của cuộc vui.</p>
+      <div id="trip-grid" class="trip-grid">
+        <!-- Left column: Search + Dropdown Filter + Inline Spreadsheet Expense Table -->
+        <div class="trip-col">
+          <section class="card mb-0">
+            <div class="section-toolbar">
+              <h2 id="bills-heading">Bảng chi tiêu chi tiết</h2>
+              <div class="save-status-group">
+                <span id="save-status-badge" class="save-status-badge ok" aria-live="polite">Đã lưu</span>
+                <button id="retry-save-btn" class="btn btn-sm btn-danger-ghost hidden" type="button">Thử lưu lại</button>
+              </div>
+            </div>
+
+            <div class="filter-controls" role="search" aria-label="Tìm kiếm và lọc chi tiêu">
+              <input
+                id="expense-search-input"
+                class="form-control filter-search-input"
+                type="search"
+                placeholder="Tìm mặt hàng hoặc ghi chú..."
+                aria-label="Tìm mặt hàng hoặc ghi chú"
+              />
+              <select
+                id="member-filter-select"
+                class="form-control filter-member-select"
+                aria-label="Lọc theo thành viên"
+              >
+                <option value="">Tất cả thành viên</option>
+              </select>
+            </div>
+
+            <div id="filter-summary" class="filter-summary-banner hidden">
+              <span id="filter-summary-text"></span>
+              <button id="clear-filter-btn" class="btn btn-sm" type="button">Xóa lọc</button>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="bills-heading" class="table-wrapper expense-table-wrapper">
+              <table class="expense-table">
+                <caption>Bảng nhập chi tiết mặt hàng và cụm người thanh toán</caption>
+                <thead>
+                  <tr>
+                    <th scope="col" class="col-stt num">STT</th>
+                    <th scope="col" class="col-name">Mặt hàng</th>
+                    <th scope="col" class="col-price num">Đơn giá</th>
+                    <th scope="col" class="col-qty num">Số lượng</th>
+                    <th scope="col" class="col-total num">Tổng</th>
+                    <th scope="col" class="col-consumers">Người dùng</th>
+                    <th scope="col" class="col-note">Ghi chú</th>
+                  </tr>
+                </thead>
+                <tbody id="expense-tbody"></tbody>
+              </table>
+            </div>
+
+            <div id="table-actions-bar" class="table-actions-bar hidden">
+              <button id="add-item-row-btn" class="btn btn-sm" type="button">+ Thêm dòng</button>
+              <button id="add-payer-row-btn" class="btn btn-primary btn-sm" type="button">+ Thêm người thanh toán</button>
+            </div>
+
+            <p id="table-helper-note" class="inline-note-text hidden">
+              Nhập Đơn giá âm (VD: -1.800) nếu có giảm giá / khuyến mãi. Thay đổi tự động lưu sau 1.2 giây.
+            </p>
+          </section>
         </div>
 
-        <div id="member-list" class="member-list"></div>
+        <!-- Draggable split resizer -->
+        <div
+          id="split-resizer"
+          class="split-resizer"
+          role="separator"
+          aria-orientation="vertical"
+          aria-label="Kéo để thay đổi độ rộng giữa bảng chi tiêu và bảng thống kê"
+          tabindex="0"
+        ></div>
 
-        <form id="add-member-form" class="inline-add-form hidden">
-          <label class="visually-hidden" for="new-member-input">Tên thành viên mới</label>
-          <input id="new-member-input" class="form-control" type="text" required placeholder="Nhập tên thành viên mới..." />
-          <button id="add-member-btn" class="btn btn-primary" type="submit">Thêm thành viên</button>
-        </form>
-      </section>
+        <!-- Right column: Thống kê + Gợi ý chuyển khoản tối ưu -->
+        <div class="trip-col sticky-col">
+          <section class="card mb-0">
+            <div class="section-toolbar">
+              <h2 id="settlement-heading">Thống kê (<span id="member-count">0</span>)</h2>
+            </div>
 
-      <section class="card">
-        <div class="card-header mb-xs">
-          <h2>Hóa đơn &amp; Quyết toán</h2>
-          <p class="subtitle">
-            Phần nhập hóa đơn chi tiết, chia món, tối ưu chuyển khoản và VietQR sẽ được hoàn thiện ở Phase 4.
-          </p>
+            <div id="stats-meta-bar" class="stats-meta-bar"></div>
+
+            <div tabindex="0" role="region" aria-labelledby="settlement-heading" class="table-wrapper">
+              <table class="settlement-table">
+                <caption>Bảng thống kê tiền đã chi, tiêu dùng và số dư của từng thành viên</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Thành viên</th>
+                    <th scope="col" class="num">Đã chi</th>
+                    <th scope="col" class="num">Tiêu dùng</th>
+                    <th scope="col" class="num">Số dư</th>
+                    <th scope="col">Trạng thái</th>
+                  </tr>
+                </thead>
+                <tbody id="settlement-tbody"></tbody>
+                <tfoot id="settlement-tfoot"></tfoot>
+              </table>
+            </div>
+
+            <p class="inline-note-text">
+              Bấm vào tên thành viên để xem chi tiết món đã dùng và thông tin ngân hàng.
+            </p>
+
+            <form id="add-member-form" class="inline-add-form hidden">
+              <label class="visually-hidden" for="new-member-input">Tên thành viên mới</label>
+              <input id="new-member-input" class="form-control" type="text" required placeholder="Nhập tên thành viên mới..." />
+              <button id="add-member-btn" class="btn btn-primary" type="submit">Thêm người</button>
+            </form>
+          </section>
+
+          <section class="card mb-0">
+            <div class="section-toolbar">
+              <h2>Gợi ý chuyển khoản tối ưu</h2>
+            </div>
+            <div id="transfers-container" class="transfer-list"></div>
+          </section>
         </div>
-      </section>
+      </div>
     </div>
   </main>
 
@@ -142,8 +235,149 @@
     </div>
   </dialog>
 
+  <!-- Dialog: Cập nhật ngân hàng VietQR cho thành viên -->
+  <dialog id="member-bank-dialog" class="app-dialog" closedby="any" aria-labelledby="member-bank-title">
+    <form id="member-bank-form" class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="member-bank-title">Ngân hàng VietQR</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="text-strong" id="member-bank-name"></div>
+
+        <div class="form-group mb-0">
+          <label for="member-bank-bin">Ngân hàng</label>
+          <select id="member-bank-bin" class="form-control">
+            <option value="">Chọn ngân hàng</option>
+          </select>
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="member-bank-account">Số tài khoản</label>
+          <input id="member-bank-account" class="form-control" type="text" inputmode="numeric" placeholder="0123456789" />
+        </div>
+
+        <div class="form-group mb-0">
+          <label for="member-bank-owner">Tên chủ tài khoản</label>
+          <input id="member-bank-owner" class="form-control uppercase-input" type="text" placeholder="NGUYEN VAN A" />
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn" data-close-dialog>Hủy</button>
+        <button id="member-bank-submit" type="submit" class="btn btn-primary">Lưu ngân hàng</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Dialog: Chi tiết thành viên (món đã dùng + thông tin ngân hàng) -->
+  <dialog id="member-breakdown-dialog" class="app-dialog" closedby="any" aria-labelledby="breakdown-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <div class="detail-title-group">
+          <h2 id="breakdown-dialog-title">Chi tiết thành viên</h2>
+          <span id="detail-owner-badge" class="badge ok hidden">Chủ phòng</span>
+        </div>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <div id="breakdown-list" class="breakdown-list"></div>
+        <div class="breakdown-total">
+          <span>Tổng tiêu dùng</span>
+          <span id="breakdown-total-val">0đ</span>
+        </div>
+
+        <div id="member-detail-bank-section" class="detail-bank-box">
+          <div class="detail-bank-head">
+            <span class="meta-label">Ngân hàng VietQR</span>
+            <button id="detail-edit-bank-btn" class="btn btn-sm hidden" type="button">Cập nhật ngân hàng</button>
+          </div>
+          <div id="detail-bank-info" class="detail-bank-info"></div>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn btn-primary" data-close-dialog>Đóng</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Mã VietQR chuyển khoản -->
+  <dialog id="vietqr-dialog" class="app-dialog" closedby="any" aria-labelledby="vietqr-dialog-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="vietqr-dialog-title">Thực hiện chuyển khoản</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <div class="qr-panel">
+          <div id="qr-transfer-route" class="qr-panel-title"></div>
+          <div id="qr-transfer-missing" class="qr-placeholder hidden"></div>
+          <div id="qr-transfer-plate" class="qr-plate hidden">
+            <img id="qr-transfer-img" alt="Mã VietQR chuyển khoản" />
+          </div>
+
+          <div class="qr-details-grid">
+            <div class="qr-detail-item">
+              <span class="qr-detail-label">Ngân hàng</span>
+              <span id="qr-bank-label" class="qr-detail-value"></span>
+            </div>
+            <div class="qr-detail-item">
+              <span class="qr-detail-label">Số tài khoản</span>
+              <div class="qr-detail-actions">
+                <span id="qr-account-label" class="qr-detail-value"></span>
+                <button type="button" id="copy-qr-account-btn" class="btn btn-sm">Sao chép</button>
+              </div>
+            </div>
+            <div class="qr-detail-item">
+              <span class="qr-detail-label">Số tiền</span>
+              <div class="qr-detail-actions">
+                <span id="qr-amount-label" class="qr-detail-value"></span>
+                <button type="button" id="copy-qr-amount-btn" class="btn btn-sm">Sao chép</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="inline-note-text text-center">
+            Nội dung chuyển khoản được để trống để ứng dụng ngân hàng tự điền.
+          </p>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button type="button" class="btn" data-close-dialog>Đóng</button>
+        <button type="button" id="mark-transfer-done-btn" class="btn btn-primary hidden">Đã chuyển khoản</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Floating Popover: Chọn người dùng cho từng dòng mặt hàng -->
+  <div id="consumer-popover" class="consumer-popover hidden" role="dialog" aria-label="Chọn người dùng">
+    <div class="popover-quick-bar">
+      <button type="button" class="quick-btn" id="popover-select-all">Tất cả</button>
+      <button type="button" class="quick-btn" id="popover-select-none">Bỏ chọn</button>
+      <button type="button" class="quick-btn" id="popover-select-invert">Đảo chọn</button>
+    </div>
+    <div id="popover-members-list" class="popover-members-list"></div>
+  </div>
+
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <script type="module" src="/js/trip-preview.js"></script>
+  <script type="module" src="/js/trip.js"></script>
 </body>
 </html>
