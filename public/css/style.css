@@ -189,6 +189,11 @@ body:has(> .topbar) {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
+  opacity: 1;
+  transform: translateY(0);
+  transition:
+    opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (min-width: 960px) {
@@ -327,6 +332,14 @@ body:has(> .topbar) {
   font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: -0.03em;
+}
+
+.brand-logo {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  display: block;
+  flex-shrink: 0;
 }
 
 .topbar-actions {
@@ -1208,6 +1221,49 @@ dialog.app-dialog {
   overflow: auto;
 }
 
+dialog.app-dialog[open] {
+  animation: dialog-pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+dialog.app-dialog[open]::backdrop {
+  animation: dialog-backdrop-in 0.2s ease both;
+}
+
+@keyframes dialog-pop-in {
+  from {
+    opacity: 0;
+    transform: scale(0.97) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes dialog-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes content-reveal {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.reveal-fade-in {
+  animation: content-reveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
 dialog.app-dialog.wide {
   width: min(760px, calc(100vw - 24px));
 }
@@ -1857,11 +1913,14 @@ dialog.app-dialog::backdrop {
 }
 
 .topbar-skeleton-strip {
-  display: none;
+  display: flex;
   position: absolute;
   inset: 0;
   align-items: center;
   padding: 0 24px;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .topbar-skeleton-bar {
@@ -1871,12 +1930,14 @@ dialog.app-dialog::backdrop {
 }
 
 .topbar.is-loading .topbar-inner {
-  visibility: hidden;
+  opacity: 0;
+  transform: translateY(3px);
   pointer-events: none;
 }
 
 .topbar.is-loading .topbar-skeleton-strip {
-  display: flex;
+  opacity: 1;
+  pointer-events: auto;
 }
 
 @media (max-width: 600px) {
@@ -1887,7 +1948,15 @@ dialog.app-dialog::backdrop {
 
 @media (prefers-reduced-motion: reduce) {
   .skeleton,
-  .skeleton-hero {
-    animation: none;
+  .skeleton-hero,
+  .reveal-fade-in,
+  dialog.app-dialog[open],
+  dialog.app-dialog[open]::backdrop {
+    animation: none !important;
+  }
+
+  .topbar-inner,
+  .topbar-skeleton-strip {
+    transition: none !important;
   }
 }

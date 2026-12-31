@@ -3,7 +3,9 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SplitBill - Chia hóa đơn mua sắm</title>
+    <title>SplitBill - Trang chủ</title>
+    <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
+    <link rel="apple-touch-icon" href="/assets/logo-512.png" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -17,18 +19,37 @@
   </head>
   <body class="home-body">
     <header class="topbar is-loading">
-      <div class="topbar-skeleton-strip" role="status" aria-label="Đang tải thanh điều hướng">
+      <div
+        class="topbar-skeleton-strip"
+        role="status"
+        aria-label="Đang tải thanh điều hướng"
+      >
         <span class="skeleton topbar-skeleton-bar" aria-hidden="true"></span>
       </div>
       <div class="topbar-inner">
         <a id="brand-home-link" class="brand" href="/">
-          <span class="brand-mark">SB</span>
+          <img
+            class="brand-logo"
+            src="/assets/logo.svg"
+            alt=""
+            width="30"
+            height="30"
+          />
           <span>SplitBill</span>
         </a>
 
         <nav id="topbar-nav" class="topbar-nav" aria-label="Điều hướng chính">
-          <span id="nav-pill-indicator" class="nav-pill-indicator" aria-hidden="true"></span>
-          <button type="button" class="nav-link" data-nav-tab="home" aria-current="page">
+          <span
+            id="nav-pill-indicator"
+            class="nav-pill-indicator"
+            aria-hidden="true"
+          ></span>
+          <button
+            type="button"
+            class="nav-link"
+            data-nav-tab="home"
+            aria-current="page"
+          >
             Trang chủ
           </button>
           <button type="button" class="nav-link" data-nav-tab="trips">
@@ -63,7 +84,12 @@
 
       <!-- View 1: Trang chủ -->
       <div id="view-home" class="app-view" data-view="home">
-        <div id="home-loading-skeleton" class="home-skeleton-shell" role="status" aria-label="Đang tải trang chủ">
+        <div
+          id="home-loading-skeleton"
+          class="home-skeleton-shell"
+          role="status"
+          aria-label="Đang tải trang chủ"
+        >
           <section class="home-skel-hero" aria-hidden="true">
             <div class="home-hero-left">
               <span class="skeleton home-skel-eyebrow"></span>
@@ -137,168 +163,215 @@
         </div>
 
         <div id="home-real-content" class="hidden">
-        <section class="home-hero">
-          <div class="home-hero-left">
-            <span class="home-eyebrow">SplitBill - Campu chia nhanh gọn</span>
+          <section class="home-hero">
+            <div class="home-hero-left">
+              <span class="home-eyebrow">SplitBill - Campu chia nhanh gọn</span>
 
-            <div class="home-join-panel">
-              <label class="home-join-label" for="join-code-input">Vào cuộc vui bằng mã</label>
-              <form id="join-form" class="join-form" novalidate>
-                <input
-                  id="join-code-input"
-                  class="form-control code-input"
-                  type="text"
-                  maxlength="10"
-                  autocomplete="off"
-                  placeholder="VD: 241005"
-                />
-                <button id="join-submit-btn" class="btn btn-primary" type="submit">
-                  Tham gia cuộc vui cùng bạn bè
+              <div class="home-join-panel">
+                <label class="home-join-label" for="join-code-input"
+                  >Vào cuộc vui bằng mã</label
+                >
+                <form id="join-form" class="join-form" novalidate>
+                  <input
+                    id="join-code-input"
+                    class="form-control code-input"
+                    type="text"
+                    maxlength="10"
+                    autocomplete="off"
+                    placeholder="VD: 241005"
+                  />
+                  <button
+                    id="join-submit-btn"
+                    class="btn btn-primary"
+                    type="submit"
+                  >
+                    Tham gia cuộc vui cùng bạn bè
+                  </button>
+                </form>
+                <div
+                  id="join-error"
+                  class="join-error hidden"
+                  role="alert"
+                ></div>
+              </div>
+
+              <div id="hero-auth-cta" class="home-cta-row hidden">
+                <button
+                  type="button"
+                  class="hero-solid-btn"
+                  data-switch-tab="trips"
+                >
+                  Xem cuộc vui của bạn
                 </button>
-              </form>
-              <div id="join-error" class="join-error hidden" role="alert"></div>
+                <button
+                  id="hero-create-btn"
+                  class="hero-ghost-btn"
+                  type="button"
+                >
+                  + Tạo cuộc vui mới
+                </button>
+              </div>
+
+              <div id="hero-guest-cta" class="home-cta-row hidden">
+                <span>Muốn tạo và lưu cuộc vui?</span>
+                <a class="hero-solid-btn" href="/login.html">Đăng nhập</a>
+                <a class="hero-ghost-btn" href="/register.html">Đăng ký</a>
+              </div>
             </div>
 
-            <div id="hero-auth-cta" class="home-cta-row hidden">
-              <button type="button" class="hero-solid-btn" data-switch-tab="trips">
-                Xem cuộc vui của bạn
+            <div class="home-hero-right">
+              <div class="home-hero-heading">
+                <h1>Quét bill tự động, chia tiền nhanh gọn cho cả nhóm</h1>
+                <p>
+                  Nhập mã 6 ký tự bạn bè gửi ở bên trái để xem hoặc cùng chỉnh
+                  sửa bảng chi tiêu ngay lập tức, không cần đăng nhập.
+                </p>
+              </div>
+
+              <div class="home-highlights" aria-label="Điểm nổi bật">
+                <div class="home-highlight-item">
+                  <span class="highlight-dot" aria-hidden="true"></span>
+                  <span>Chia sẻ cuộc vui cho bạn bè</span>
+                </div>
+                <div class="home-highlight-item">
+                  <span class="highlight-dot" aria-hidden="true"></span>
+                  <span>Tối ưu quy trình chuyển khoản</span>
+                </div>
+                <div class="home-highlight-item">
+                  <span class="highlight-dot" aria-hidden="true"></span>
+                  <span>Giao diện cá nhân hóa</span>
+                </div>
+                <div class="home-highlight-item">
+                  <span class="highlight-dot" aria-hidden="true"></span>
+                  <span>Quét hóa đơn tự động</span>
+                </div>
+              </div>
+            </div>
+          </section>
+
+          <section class="guide-section" aria-labelledby="guide-heading">
+            <div class="guide-header">
+              <h2 id="guide-heading">Bắt đầu trong 3 bước</h2>
+              <span class="muted text-sm"
+                >Nhanh gọn như bảng tính, tự động chia từng đồng</span
+              >
+            </div>
+
+            <div class="guide-grid">
+              <article class="guide-card">
+                <span class="guide-step-badge">1</span>
+                <h3>Tạo hoặc nhập mã cuộc vui</h3>
+                <p>
+                  Tạo phòng mới để nhận mã 6 ký tự duy nhất, hoặc nhập mã bạn bè
+                  gửi để vào xem và chỉnh sửa theo quyền chủ phòng cấp.
+                </p>
+              </article>
+
+              <article class="guide-card">
+                <span class="guide-step-badge">2</span>
+                <h3>Nhập món theo cụm thanh toán</h3>
+                <p>
+                  Ghi trực tiếp từng mặt hàng, đơn giá (âm nếu có khuyến mãi) và
+                  chọn người dùng. Thêm dòng người thanh toán để tự cộng từng
+                  cụm phía trên.
+                </p>
+              </article>
+
+              <article class="guide-card">
+                <span class="guide-step-badge">3</span>
+                <h3>Chốt sổ &amp; chuyển khoản VietQR</h3>
+                <p>
+                  Bảng Thống kê tự tính số dư và tối ưu số lần chuyển khoản. Bấm
+                  Thực hiện để mở mã VietQR (để trống nội dung cho app tự điền).
+                </p>
+              </article>
+            </div>
+          </section>
+
+          <section
+            class="home-preview-card"
+            aria-label="Xem trước bảng quyết toán"
+          >
+            <div class="home-preview-copy">
+              <h2>Theo dõi tất cả cuộc vui ở một nơi</h2>
+              <p>
+                Mọi cuộc vui bạn đã tạo hoặc được thêm vào sẽ được tập trung tại
+                mục
+                <strong>Cuộc vui của bạn</strong> kèm tổng chi tiêu, số thành
+                viên và lịch sử xem gần đây.
+              </p>
+              <button
+                type="button"
+                class="btn btn-primary"
+                data-switch-tab="trips"
+              >
+                Đi tới Cuộc vui của bạn
               </button>
-              <button id="hero-create-btn" class="hero-ghost-btn" type="button">
-                + Tạo cuộc vui mới
-              </button>
             </div>
 
-            <div id="hero-guest-cta" class="home-cta-row hidden">
-              <span>Muốn tạo và lưu cuộc vui?</span>
-              <a class="hero-solid-btn" href="/login.html">Đăng nhập</a>
-              <a class="hero-ghost-btn" href="/register.html">Đăng ký</a>
-            </div>
-          </div>
-
-          <div class="home-hero-right">
-            <div class="home-hero-heading">
-              <h1>Chia tiền rõ ràng cho mọi cuộc vui cùng nhóm bạn</h1>
-              <p>
-                Nhập mã 6 ký tự bạn bè gửi ở bên trái để xem hoặc cùng chỉnh sửa bảng chi tiêu
-                ngay lập tức, không cần đăng nhập.
-              </p>
-            </div>
-
-            <div class="home-highlights" aria-label="Điểm nổi bật">
-              <div class="home-highlight-item">
-                <span class="highlight-dot" aria-hidden="true"></span>
-                <span>Chia sẻ cuộc vui cho bạn bè</span>
+            <div class="home-sample-board" aria-hidden="true">
+              <div class="sample-board-head">
+                <span>30022026</span>
+                <span class="code-pill">241005</span>
               </div>
-              <div class="home-highlight-item">
-                <span class="highlight-dot" aria-hidden="true"></span>
-                <span>Tối ưu quy trình chuyển khoản</span>
+              <div class="sample-board-row">
+                <span class="sample-person">
+                  <span class="sample-avatar">A</span>
+                  <span>Nguyễn Văn A</span>
+                </span>
+                <span class="sample-pos">+514.500đ</span>
               </div>
-              <div class="home-highlight-item">
-                <span class="highlight-dot" aria-hidden="true"></span>
-                <span>Giao diện cá nhân hóa</span>
+              <div class="sample-board-row">
+                <span class="sample-person">
+                  <span class="sample-avatar">B</span>
+                  <span>Nguyễn Văn B</span>
+                </span>
+                <span class="sample-neg">-178.000đ</span>
               </div>
-              <div class="home-highlight-item">
-                <span class="highlight-dot" aria-hidden="true"></span>
-                <span>Quét hóa đơn tự động</span>
+              <div class="sample-board-row">
+                <span class="sample-person">
+                  <span class="sample-avatar">C</span>
+                  <span>Nguyễn Văn C</span>
+                </span>
+                <span class="sample-neg">-156.500đ</span>
               </div>
             </div>
-          </div>
-        </section>
-
-        <section class="guide-section" aria-labelledby="guide-heading">
-          <div class="guide-header">
-            <h2 id="guide-heading">Bắt đầu trong 3 bước</h2>
-            <span class="muted text-sm">Nhanh gọn như bảng tính, tự động chia từng đồng</span>
-          </div>
-
-          <div class="guide-grid">
-            <article class="guide-card">
-              <span class="guide-step-badge">1</span>
-              <h3>Tạo hoặc nhập mã cuộc vui</h3>
-              <p>
-                Tạo phòng mới để nhận mã 6 ký tự duy nhất, hoặc nhập mã bạn bè gửi để vào xem
-                và chỉnh sửa theo quyền chủ phòng cấp.
-              </p>
-            </article>
-
-            <article class="guide-card">
-              <span class="guide-step-badge">2</span>
-              <h3>Nhập món theo cụm thanh toán</h3>
-              <p>
-                Ghi trực tiếp từng mặt hàng, đơn giá (âm nếu có khuyến mãi) và chọn người dùng.
-                Thêm dòng người thanh toán để tự cộng từng cụm phía trên.
-              </p>
-            </article>
-
-            <article class="guide-card">
-              <span class="guide-step-badge">3</span>
-              <h3>Chốt sổ &amp; chuyển khoản VietQR</h3>
-              <p>
-                Bảng Thống kê tự tính số dư và tối ưu số lần chuyển khoản. Bấm Thực hiện để mở
-                mã VietQR (để trống nội dung cho app tự điền).
-              </p>
-            </article>
-          </div>
-        </section>
-
-        <section class="home-preview-card" aria-label="Xem trước bảng quyết toán">
-          <div class="home-preview-copy">
-            <h2>Theo dõi tất cả cuộc vui ở một nơi</h2>
-            <p>
-              Mọi cuộc vui bạn đã tạo hoặc được thêm vào sẽ được tập trung tại mục
-              <strong>Cuộc vui của bạn</strong> kèm tổng chi tiêu, số thành viên và lịch sử xem gần đây.
-            </p>
-            <button type="button" class="btn btn-primary" data-switch-tab="trips">
-              Đi tới Cuộc vui của bạn
-            </button>
-          </div>
-
-          <div class="home-sample-board" aria-hidden="true">
-            <div class="sample-board-head">
-              <span>30022026</span>
-              <span class="code-pill">241005</span>
-            </div>
-            <div class="sample-board-row">
-              <span class="sample-person">
-                <span class="sample-avatar">A</span>
-                <span>Nguyễn Văn A</span>
-              </span>
-              <span class="sample-pos">+514.500đ</span>
-            </div>
-            <div class="sample-board-row">
-              <span class="sample-person">
-                <span class="sample-avatar">B</span>
-                <span>Nguyễn Văn B</span>
-              </span>
-              <span class="sample-neg">-178.000đ</span>
-            </div>
-            <div class="sample-board-row">
-              <span class="sample-person">
-                <span class="sample-avatar">C</span>
-                <span>Nguyễn Văn C</span>
-              </span>
-              <span class="sample-neg">-156.500đ</span>
-            </div>
-          </div>
-        </section>
+          </section>
         </div>
       </div>
 
       <!-- View 2: Cuộc vui của bạn -->
       <div id="view-trips" class="app-view hidden" data-view="trips">
-        <section id="recent-viewed-section" class="card recent-section hidden" aria-labelledby="recent-viewed-heading">
+        <section
+          id="recent-viewed-section"
+          class="card recent-section hidden"
+          aria-labelledby="recent-viewed-heading"
+        >
           <div class="trips-section-head">
             <div>
               <h2 id="recent-viewed-heading">Đã xem gần đây</h2>
-              <p class="subtitle">Mở lại nhanh các cuộc vui bạn vừa ghé trên thiết bị này.</p>
+              <p class="subtitle">
+                Mở lại nhanh các cuộc vui bạn vừa ghé trên thiết bị này.
+              </p>
             </div>
-            <button id="clear-recent-btn" class="btn btn-sm" type="button">Xóa lịch sử</button>
+            <button id="clear-recent-btn" class="btn btn-sm" type="button">
+              Xóa lịch sử
+            </button>
           </div>
           <div id="recent-viewed-list" class="recent-viewed-grid"></div>
         </section>
 
-        <section id="all-trips-section" class="trips-main-section" aria-labelledby="all-trips-heading">
-          <div id="trips-auth-skeleton" class="trips-skeleton-shell" role="status" aria-label="Đang tải danh sách cuộc vui">
+        <section
+          id="all-trips-section"
+          class="trips-main-section"
+          aria-labelledby="all-trips-heading"
+        >
+          <div
+            id="trips-auth-skeleton"
+            class="trips-skeleton-shell"
+            role="status"
+            aria-label="Đang tải danh sách cuộc vui"
+          >
             <div class="trips-skel-head" aria-hidden="true">
               <div class="trips-skel-head-copy">
                 <span class="skeleton trips-skel-heading"></span>
@@ -309,11 +382,13 @@
 
             <div class="trips-skel-toolbar" aria-hidden="true">
               <div class="trips-skel-pills">
-                <span class="skeleton trips-skel-pill"></span>
-                <span class="skeleton trips-skel-pill"></span>
-                <span class="skeleton trips-skel-pill"></span>
+                <span class="skeleton trips-skel-select"></span>
+                <span class="skeleton trips-skel-select-sm"></span>
               </div>
-              <span class="skeleton trips-skel-search"></span>
+              <div class="trips-skel-search-group">
+                <span class="skeleton trips-skel-search"></span>
+                <span class="skeleton trips-skel-date-btn"></span>
+              </div>
             </div>
 
             <div class="trips-summary-grid" aria-hidden="true">
@@ -398,12 +473,21 @@
           <div id="trips-guest-card" class="card trips-guest-card hidden">
             <h1>Cuộc vui của bạn</h1>
             <p class="subtitle">
-              Đăng nhập để quản lý toàn bộ các cuộc vui bạn đã tạo và tham gia cùng nhóm bạn.
+              Đăng nhập để quản lý toàn bộ các cuộc vui bạn đã tạo và tham gia
+              cùng nhóm bạn.
             </p>
             <div class="trips-guest-actions">
-              <a class="btn btn-primary" href="/login.html?returnTo=%2F%3Ftab%3Dtrips">Đăng nhập</a>
-              <a class="btn" href="/register.html?returnTo=%2F%3Ftab%3Dtrips">Đăng ký</a>
-              <button type="button" class="btn" data-switch-tab="home">Vào bằng mã cuộc vui</button>
+              <a
+                class="btn btn-primary"
+                href="/login.html?returnTo=%2F%3Ftab%3Dtrips"
+                >Đăng nhập</a
+              >
+              <a class="btn" href="/register.html?returnTo=%2F%3Ftab%3Dtrips"
+                >Đăng ký</a
+              >
+              <button type="button" class="btn" data-switch-tab="home">
+                Vào bằng mã cuộc vui
+              </button>
             </div>
           </div>
 
@@ -413,32 +497,127 @@
                 <h1 id="all-trips-heading">Tất cả cuộc vui của bạn</h1>
                 <p class="subtitle" id="trips-greeting"></p>
               </div>
-              <button id="open-create-btn" class="btn btn-primary" type="button">+ Tạo cuộc vui</button>
+              <button
+                id="open-create-btn"
+                class="btn btn-primary"
+                type="button"
+              >
+                + Tạo cuộc vui
+              </button>
             </div>
 
             <div class="trips-toolbar">
-              <div class="trips-filter-pills" role="group" aria-label="Lọc vai trò cuộc vui">
-                <button type="button" class="trips-pill" data-role-filter="all" aria-pressed="true">
-                  Tất cả <span id="pill-count-all" class="tab-count">0</span>
-                </button>
-                <button type="button" class="trips-pill" data-role-filter="owned" aria-pressed="false">
-                  Tôi tạo <span id="pill-count-owned" class="tab-count">0</span>
-                </button>
-                <button type="button" class="trips-pill" data-role-filter="joined" aria-pressed="false">
-                  Tham gia <span id="pill-count-joined" class="tab-count">0</span>
-                </button>
+              <div
+                class="trips-filter-controls"
+                role="group"
+                aria-label="Sắp xếp và lọc vai trò cuộc vui"
+              >
+                <div class="trips-select-wrap trips-sort-wrap">
+                  <span class="trips-select-icon" aria-hidden="true">
+                    <svg
+                      viewBox="0 0 24 24"
+                      width="15"
+                      height="15"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                    >
+                      <polygon
+                        points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"
+                      ></polygon>
+                    </svg>
+                  </span>
+                  <select
+                    id="trips-sort-select"
+                    class="form-control trips-select"
+                    aria-label="Sắp xếp cuộc vui"
+                  >
+                    <option value="newest">Mới nhất</option>
+                    <option value="oldest">Cũ nhất</option>
+                    <option value="spent_desc">Chi tiêu cao nhất</option>
+                    <option value="spent_asc">Chi tiêu thấp nhất</option>
+                  </select>
+                </div>
+
+                <div class="trips-select-wrap">
+                  <select
+                    id="trips-role-select"
+                    class="form-control trips-select"
+                    aria-label="Lọc theo vai trò"
+                  >
+                    <option value="all">Tất cả (0)</option>
+                    <option value="owned">Tôi tạo (0)</option>
+                    <option value="joined">Tham gia (0)</option>
+                  </select>
+                </div>
               </div>
 
-              <input
-                id="trips-search-input"
-                class="form-control trips-search-input"
-                type="search"
-                placeholder="Tìm theo tên hoặc mã cuộc vui..."
-                aria-label="Tìm theo tên hoặc mã cuộc vui"
-              />
+              <div class="trips-search-group">
+                <input
+                  id="trips-search-input"
+                  class="form-control trips-search-input"
+                  type="search"
+                  placeholder="Tìm theo tên hoặc mã cuộc vui..."
+                  aria-label="Tìm theo tên hoặc mã cuộc vui"
+                />
+                <button
+                  id="trips-date-filter-btn"
+                  class="icon-btn trips-date-btn"
+                  type="button"
+                  aria-label="Lọc theo thời gian"
+                  aria-haspopup="dialog"
+                  aria-expanded="false"
+                  title="Lọc theo thời gian"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="17"
+                    height="17"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.9"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <rect
+                      x="3"
+                      y="4"
+                      width="18"
+                      height="18"
+                      rx="2"
+                      ry="2"
+                    ></rect>
+                    <line x1="16" y1="2" x2="16" y2="6"></line>
+                    <line x1="8" y1="2" x2="8" y2="6"></line>
+                    <line x1="3" y1="10" x2="21" y2="10"></line>
+                  </svg>
+                  <span
+                    id="trips-date-dot"
+                    class="trips-date-dot hidden"
+                    aria-hidden="true"
+                  ></span>
+                </button>
+
+                <div
+                  id="trips-date-popover"
+                  class="trips-date-popover hidden"
+                  role="dialog"
+                  aria-label="Lọc cuộc vui theo thời gian"
+                >
+                  <div id="trips-date-picker-root" class="drp-root"></div>
+                </div>
+              </div>
             </div>
 
-            <div id="trips-loading" class="trips-summary-grid" role="status" aria-label="Đang tải danh sách cuộc vui">
+            <div
+              id="trips-loading"
+              class="trips-summary-grid"
+              role="status"
+              aria-label="Đang tải danh sách cuộc vui"
+            >
               <article class="trip-skeleton-card" aria-hidden="true">
                 <div class="trip-summary-head">
                   <div class="trip-summary-title-row">
@@ -603,8 +782,8 @@
           <span class="badge info">Tạm chưa phát triển</span>
           <h1>Hội chí cốt</h1>
           <p>
-            Nơi lưu danh bạ bạn bè thường đi chơi cùng, đồng bộ sẵn thông tin VietQR và tạo nhóm mẫu
-            để lần sau lập cuộc vui chỉ cần 1 chạm.
+            Nơi lưu danh bạ bạn bè thường đi chơi cùng, đồng bộ sẵn thông tin
+            VietQR và tạo nhóm mẫu để lần sau lập cuộc vui chỉ cần 1 chạm.
           </p>
           <button type="button" class="btn btn-primary" data-switch-tab="trips">
             Về Cuộc vui của bạn
@@ -618,8 +797,8 @@
           <span class="badge info">Tạm chưa phát triển</span>
           <h1>Sổ nợ</h1>
           <p>
-            Nơi tổng hợp công nợ xuyên suốt mọi cuộc vui: ai còn chưa trả bạn và bạn cần chuyển cho ai,
-            sẵn sàng chốt nhanh qua VietQR.
+            Nơi tổng hợp công nợ xuyên suốt mọi cuộc vui: ai còn chưa trả bạn và
+            bạn cần chuyển cho ai, sẵn sàng chốt nhanh qua VietQR.
           </p>
           <button type="button" class="btn btn-primary" data-switch-tab="trips">
             Về Cuộc vui của bạn
@@ -638,8 +817,23 @@
       <form id="create-trip-form" class="dialog-inner">
         <div class="dialog-header">
           <h2 id="create-dialog-title">Tạo cuộc vui mới</h2>
-          <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-dialog
+            aria-label="Đóng"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
           </button>
@@ -658,7 +852,9 @@
           </div>
 
           <div class="form-group mb-0">
-            <label for="trip-members-input">Thành viên mẫu (tùy chọn, cách nhau dấu phẩy)</label>
+            <label for="trip-members-input"
+              >Thành viên mẫu (tùy chọn, cách nhau dấu phẩy)</label
+            >
             <input
               id="trip-members-input"
               class="form-control"
@@ -666,22 +862,37 @@
               placeholder="VD: Hương, Oanh, Nhật, Phương"
             />
             <span class="muted text-xs">
-              Tên của bạn sẽ được thêm tự động đầu tiên. Mã cuộc vui tự sinh ngẫu nhiên sau khi tạo.
+              Tên của bạn sẽ được thêm tự động đầu tiên. Mã cuộc vui tự sinh
+              ngẫu nhiên sau khi tạo.
             </span>
           </div>
 
           <div class="form-group mb-0">
             <label>Quyền mặc định khi chia sẻ mã/link</label>
-            <div class="segmented" role="group" aria-label="Quyền chia sẻ mặc định">
-              <button type="button" data-create-perm="view" aria-pressed="true">Chỉ xem</button>
-              <button type="button" data-create-perm="edit" aria-pressed="false">Chỉnh sửa</button>
+            <div
+              class="segmented"
+              role="group"
+              aria-label="Quyền chia sẻ mặc định"
+            >
+              <button type="button" data-create-perm="view" aria-pressed="true">
+                Chỉ xem
+              </button>
+              <button
+                type="button"
+                data-create-perm="edit"
+                aria-pressed="false"
+              >
+                Chỉnh sửa
+              </button>
             </div>
           </div>
         </div>
 
         <div class="dialog-footer">
           <button type="button" class="btn" data-close-dialog>Hủy</button>
-          <button id="create-submit-btn" type="submit" class="btn btn-primary">Tạo cuộc vui</button>
+          <button id="create-submit-btn" type="submit" class="btn btn-primary">
+            Tạo cuộc vui
+          </button>
         </div>
       </form>
     </dialog>
@@ -696,8 +907,23 @@
       <div class="dialog-inner">
         <div class="dialog-header">
           <h2 id="share-dialog-title">Chia sẻ cuộc vui</h2>
-          <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-dialog
+            aria-label="Đóng"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
           </button>
@@ -708,9 +934,17 @@
 
           <div class="share-box">
             <label class="meta-label">Quyền của người có mã / link</label>
-            <div class="segmented" role="group" aria-label="Quyền của liên kết chia sẻ">
-              <button type="button" id="share-perm-view" aria-pressed="true">Chỉ xem</button>
-              <button type="button" id="share-perm-edit" aria-pressed="false">Chỉnh sửa</button>
+            <div
+              class="segmented"
+              role="group"
+              aria-label="Quyền của liên kết chia sẻ"
+            >
+              <button type="button" id="share-perm-view" aria-pressed="true">
+                Chỉ xem
+              </button>
+              <button type="button" id="share-perm-edit" aria-pressed="false">
+                Chỉnh sửa
+              </button>
             </div>
           </div>
 
@@ -719,22 +953,40 @@
           <div class="share-box">
             <label class="meta-label" for="share-code-value">Mã cuộc vui</label>
             <div class="copy-field">
-              <input id="share-code-value" class="form-control share-code-big" type="text" readonly />
-              <button type="button" id="copy-share-code-btn" class="btn">Sao chép</button>
+              <input
+                id="share-code-value"
+                class="form-control share-code-big"
+                type="text"
+                readonly
+              />
+              <button type="button" id="copy-share-code-btn" class="btn">
+                Sao chép
+              </button>
             </div>
           </div>
 
           <div class="share-box">
-            <label class="meta-label" for="share-link-value">Liên kết chia sẻ</label>
+            <label class="meta-label" for="share-link-value"
+              >Liên kết chia sẻ</label
+            >
             <div class="copy-field">
-              <input id="share-link-value" class="form-control" type="text" readonly />
-              <button type="button" id="copy-share-link-btn" class="btn">Sao chép</button>
+              <input
+                id="share-link-value"
+                class="form-control"
+                type="text"
+                readonly
+              />
+              <button type="button" id="copy-share-link-btn" class="btn">
+                Sao chép
+              </button>
             </div>
           </div>
         </div>
 
         <div class="dialog-footer">
-          <button type="button" class="btn btn-primary" data-close-dialog>Xong</button>
+          <button type="button" class="btn btn-primary" data-close-dialog>
+            Xong
+          </button>
         </div>
       </div>
     </dialog>
@@ -749,8 +1001,23 @@
       <div class="dialog-inner">
         <div class="dialog-header">
           <h2 id="delete-dialog-title">Xóa cuộc vui</h2>
-          <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-dialog
+            aria-label="Đóng"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
           </button>
@@ -758,12 +1025,15 @@
         <div class="dialog-body">
           <p class="text-body">
             Bạn chắc chắn muốn xóa cuộc vui
-            <strong id="delete-trip-name"></strong>? Thư mục ảnh trên Drive sẽ được chuyển vào thùng rác.
+            <strong id="delete-trip-name"></strong>? Thư mục ảnh trên Drive sẽ
+            được chuyển vào thùng rác.
           </p>
         </div>
         <div class="dialog-footer">
           <button type="button" class="btn" data-close-dialog>Hủy</button>
-          <button type="button" id="confirm-delete-btn" class="btn btn-danger">Xóa cuộc vui</button>
+          <button type="button" id="confirm-delete-btn" class="btn btn-danger">
+            Xóa cuộc vui
+          </button>
         </div>
       </div>
     </dialog>
@@ -778,8 +1048,23 @@
       <div class="dialog-inner">
         <div class="dialog-header">
           <h2 id="profile-dialog-title">Hồ sơ &amp; Ngân hàng VietQR</h2>
-          <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-dialog
+            aria-label="Đóng"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
           </button>
@@ -833,7 +1118,11 @@
               </div>
 
               <div class="form-actions">
-                <button id="save-profile-btn" class="btn btn-primary" type="submit">
+                <button
+                  id="save-profile-btn"
+                  class="btn btn-primary"
+                  type="submit"
+                >
                   Lưu hồ sơ
                 </button>
                 <span id="account-email-hint" class="muted text-sm"></span>
@@ -867,8 +1156,23 @@
       <div class="dialog-inner">
         <div class="dialog-header">
           <h2 id="settings-dialog-title">Cài đặt</h2>
-          <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
-            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-dialog
+            aria-label="Đóng"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
               <path d="M18 6 6 18M6 6l12 12"></path>
             </svg>
           </button>
@@ -878,11 +1182,29 @@
           <div class="settings-row">
             <div>
               <div class="settings-label">Giao diện</div>
-              <div class="settings-desc">Chuyển đổi giữa nền Sáng và nền Tối.</div>
+              <div class="settings-desc">
+                Chuyển đổi giữa nền Sáng và nền Tối.
+              </div>
             </div>
-            <div class="segmented settings-segmented" role="group" aria-label="Chọn giao diện">
-              <button type="button" data-theme-choice="light" aria-pressed="true">Sáng</button>
-              <button type="button" data-theme-choice="dark" aria-pressed="false">Tối</button>
+            <div
+              class="segmented settings-segmented"
+              role="group"
+              aria-label="Chọn giao diện"
+            >
+              <button
+                type="button"
+                data-theme-choice="light"
+                aria-pressed="true"
+              >
+                Sáng
+              </button>
+              <button
+                type="button"
+                data-theme-choice="dark"
+                aria-pressed="false"
+              >
+                Tối
+              </button>
             </div>
           </div>
 
@@ -907,19 +1229,31 @@
                 Quản lý tên hiển thị, ngân hàng và số tài khoản nhận tiền.
               </div>
             </div>
-            <button type="button" id="settings-open-profile-btn" class="btn btn-sm">
+            <button
+              type="button"
+              id="settings-open-profile-btn"
+              class="btn btn-sm"
+            >
               Mở Hồ sơ
             </button>
           </div>
         </div>
 
         <div class="dialog-footer">
-          <button type="button" class="btn btn-primary" data-close-dialog>Xong</button>
+          <button type="button" class="btn btn-primary" data-close-dialog>
+            Xong
+          </button>
         </div>
       </div>
     </dialog>
 
-    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
+    <div
+      id="toast"
+      class="toast"
+      popover="manual"
+      role="status"
+      aria-live="polite"
+    ></div>
 
     <script type="module" src="/js/home.js"></script>
   </body>

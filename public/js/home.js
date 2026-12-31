@@ -4,6 +4,7 @@ import { initThemeToggle, transitionTheme, getPreferredTheme } from './theme.js'
 import { enhanceDialog, openModal, closeModal } from './dialog.js';
 import { renderUserMenu } from './user-menu.js';
 import { formatVnd } from './calculator.js';
+import { createDateRangePicker } from './date-range-picker.js';
 
 const VALID_TABS = ['home', 'trips', 'friends', 'debts'];
 const TAB_TITLES = {
@@ -54,11 +55,13 @@ const tripsGuestCard = document.getElementById('trips-guest-card');
 const tripsAuthArea = document.getElementById('trips-auth-area');
 const tripsGreeting = document.getElementById('trips-greeting');
 const openCreateBtn = document.getElementById('open-create-btn');
-const pillCountAll = document.getElementById('pill-count-all');
-const pillCountOwned = document.getElementById('pill-count-owned');
-const pillCountJoined = document.getElementById('pill-count-joined');
-const roleFilterButtons = Array.from(document.querySelectorAll('[data-role-filter]'));
+const tripsSortSelect = document.getElementById('trips-sort-select');
+const tripsRoleSelect = document.getElementById('trips-role-select');
 const tripsSearchInput = document.getElementById('trips-search-input');
+const tripsDateFilterBtn = document.getElementById('trips-date-filter-btn');
+const tripsDateDot = document.getElementById('trips-date-dot');
+const tripsDatePopover = document.getElementById('trips-date-popover');
+const tripsDatePickerRoot = document.getElementById('trips-date-picker-root');
 const tripsLoading = document.getElementById('trips-loading');
 const tripsGrid = document.getElementById('trips-grid');
 const tripsEmpty = document.getElementById('trips-empty');
@@ -113,16 +116,31 @@ let lastConfirmedPerm = null;
 let activeTab = 'home';
 let allTrips = [];
 let tripsLoaded = false;
+let initialHydrationDone = false;
 let roleFilter = 'all';
+let sortBy = 'newest';
 let searchQuery = '';
+let filterDateFrom = '';
+let filterDateTo = '';
 let createPermission = 'view';
 let activeShareTrip = null;
 let pendingDeleteTrip = null;
 
 initThemeToggle(themeToggleBtn);
 
+function revealElement(el) {
+  if (!el) return;
+  const wasHidden = el.classList.contains('hidden');
+  el.classList.remove('hidden');
+  if (wasHidden) {
+    el.classList.remove('reveal-fade-in');
+    void el.offsetWidth;
+    el.classList.add('reveal-fade-in');
+  }
+}
+
 function showToast(message, type = 'ok') {
-  toastEl.textContent = message;
+  toastEl.textContent = String(message || '').trim().replace(/\.+$/, '');
   toastEl.className = `toast ${type}`;
   try {
     if (typeof toastEl.showPopover === 'function' && !toastEl.matches(':popover-open')) {
@@ -307,7 +325,7 @@ function readRecentViewed() {
       if (seen.has(key)) continue;
       seen.add(key);
       deduped.push(item);
-      if (deduped.length >= 6) break;
+      if (deduped.length >= 10) break;
     }
     return deduped;
   } catch {
@@ -324,7 +342,8 @@ function renderRecentViewed() {
     return;
   }
 
-  recentViewedSection.classList.remove('hidden');
+  // Before initial hydration the section stays hidden; it is revealed together with the rest of the page
+  if (initialHydrationDone) recentViewedSection.classList.remove('hidden');
   items.forEach((item) => {
     const link = document.createElement('a');
     link.className = 'recent-chip-card';
@@ -358,6 +377,67 @@ function renderRecentViewed() {
   });
 }
 
+function initRecentDragScroll() {
+  if (!recentViewedList) return;
+  let isDown = false;
+  let startX = 0;
+  let startScrollLeft = 0;
+  let hasDragged = false;
+  let suppressClick = false;
+
+  const onMouseMove = (event) => {
+    if (!isDown) return;
+    const dx = event.clientX - startX;
+    if (Math.abs(dx) > 6) {
+      hasDragged = true;
+      recentViewedList.classList.add('is-dragging');
+    }
+    if (hasDragged) {
+      recentViewedList.scrollLeft = startScrollLeft - dx;
+    }
+  };
+
+  const onMouseUp = () => {
+    if (!isDown) return;
+    isDown = false;
+    recentViewedList.classList.remove('is-dragging');
+    window.removeEventListener('mousemove', onMouseMove);
+    window.removeEventListener('mouseup', onMouseUp);
+    if (hasDragged) {
+      suppressClick = true;
+      setTimeout(() => {
+        suppressClick = false;
+      }, 0);
+    }
+  };
+
+  recentViewedList.addEventListener('mousedown', (event) => {
+    if (event.button !== 0) return;
+    isDown = true;
+    hasDragged = false;
+    startX = event.clientX;
+    startScrollLeft = recentViewedList.scrollLeft;
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('mouseup', onMouseUp);
+  });
+
+  recentViewedList.addEventListener(
+    'click',
+    (event) => {
+      if (suppressClick) {
+        event.preventDefault();
+        event.stopPropagation();
+        suppressClick = false;
+      }
+    },
+    true
+  );
+
+  recentViewedList.addEventListener('dragstart', (event) => {
+    event.preventDefault();
+  });
+}
+
 clearRecentBtn.addEventListener('click', () => {
   try {
     localStorage.removeItem(RECENT_VIEWED_KEY);
@@ -365,7 +445,7 @@ clearRecentBtn.addEventListener('click', () => {
     // Ignore storage errors
   }
   renderRecentViewed();
-  showToast('Đã xóa lịch sử xem gần đây.');
+  showToast('Đã xóa lịch sử xem gần đây');
 });
 
 // ===== Trips View Cards, Filter & Search =====
@@ -445,25 +525,40 @@ function createTripSummaryCard(trip) {
   const actions = document.createElement('div');
   actions.className = 'trip-summary-actions';
 
-  const openLink = document.createElement('a');
-  openLink.className = 'btn btn-primary btn-sm';
-  openLink.href = `/trip.html?code=${encodeURIComponent(trip.trip_code)}`;
-  openLink.textContent = 'Mở';
-  actions.appendChild(openLink);
+  const tripUrl = `/trip.html?code=${encodeURIComponent(trip.trip_code)}`;
+  card.tabIndex = 0;
+  card.setAttribute('role', 'link');
+  card.setAttribute('aria-label', `Mở cuộc vui ${trip.title || trip.trip_code}`);
+  card.addEventListener('click', (event) => {
+    if (event.target.closest('button, a')) return;
+    window.location.href = tripUrl;
+  });
+  card.addEventListener('keydown', (event) => {
+    if (event.key === 'Enter' && event.target === card) {
+      event.preventDefault();
+      window.location.href = tripUrl;
+    }
+  });
 
   if (trip.isOwner) {
     const shareBtn = document.createElement('button');
     shareBtn.type = 'button';
-    shareBtn.className = 'btn btn-sm';
+    shareBtn.className = 'btn btn-primary btn-sm';
     shareBtn.textContent = 'Chia sẻ';
-    shareBtn.addEventListener('click', () => openShareModal(trip));
+    shareBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openShareModal(trip);
+    });
     actions.appendChild(shareBtn);
 
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
     delBtn.className = 'btn btn-danger-ghost btn-sm';
     delBtn.textContent = 'Xóa';
-    delBtn.addEventListener('click', () => openDeleteModal(trip));
+    delBtn.addEventListener('click', (event) => {
+      event.stopPropagation();
+      openDeleteModal(trip);
+    });
     actions.appendChild(delBtn);
   }
 
@@ -476,12 +571,95 @@ function createTripSummaryCard(trip) {
   return card;
 }
 
-function renderTrips() {
+function toLocalYmd(date) {
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function getTripEffectiveDate(trip) {
+  const title = String(trip?.title || '');
+  let day = null;
+  let month = null;
+  let year = null;
+
+  const rangeMatch = title.match(/\b(\d{1,2})\s*-\s*\d{1,2}\/(\d{1,2})\/(\d{4})\b/);
+  if (rangeMatch) {
+    day = Number(rangeMatch[1]);
+    month = Number(rangeMatch[2]);
+    year = Number(rangeMatch[3]);
+  } else {
+    const singleMatch = title.match(/\b(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{4})\b/);
+    if (singleMatch) {
+      day = Number(singleMatch[1]);
+      month = Number(singleMatch[2]);
+      year = Number(singleMatch[3]);
+    }
+  }
+
+  if (year && month >= 1 && month <= 12 && day >= 1 && day <= 31) {
+    const parsed = new Date(year, month - 1, day);
+    if (
+      !Number.isNaN(parsed.getTime()) &&
+      parsed.getFullYear() === year &&
+      parsed.getMonth() === month - 1 &&
+      parsed.getDate() === day
+    ) {
+      return parsed;
+    }
+  }
+
+  const fallback = new Date(trip?.updated_at || trip?.created_at || 0);
+  return Number.isNaN(fallback.getTime()) ? new Date(0) : fallback;
+}
+
+function syncDateFilterIndicator() {
+  const hasFilter = Boolean(filterDateFrom || filterDateTo);
+  tripsDateFilterBtn?.classList.toggle('is-active', hasFilter);
+  tripsDateDot?.classList.toggle('hidden', !hasFilter);
+}
+
+function setDatePopoverOpen(open) {
+  if (!tripsDatePopover || !tripsDateFilterBtn) return;
+  tripsDatePopover.classList.toggle('hidden', !open);
+  tripsDateFilterBtn.setAttribute('aria-expanded', String(open));
+  if (open) {
+    // Popover must be visible before the picker measures it; draft starts from the applied filter
+    tripsDatePicker?.open({ from: filterDateFrom, to: filterDateTo });
+  } else {
+    tripsDatePicker?.close();
+  }
+}
+
+const tripsDatePicker = tripsDatePickerRoot
+  ? createDateRangePicker(tripsDatePickerRoot, {
+      popover: tripsDatePopover,
+      onApply: ({ from, to }) => {
+        filterDateFrom = from;
+        filterDateTo = to;
+        setDatePopoverOpen(false);
+        renderTrips({ animateCards: true });
+      },
+      onCancel: () => setDatePopoverOpen(false),
+    })
+  : null;
+
+function updateRoleSelectOptions(allCount, ownedCount, joinedCount) {
+  if (!tripsRoleSelect) return;
+  const optAll = tripsRoleSelect.querySelector('option[value="all"]');
+  const optOwned = tripsRoleSelect.querySelector('option[value="owned"]');
+  const optJoined = tripsRoleSelect.querySelector('option[value="joined"]');
+  if (optAll) optAll.textContent = `Tất cả (${allCount})`;
+  if (optOwned) optOwned.textContent = `Tôi tạo (${ownedCount})`;
+  if (optJoined) optJoined.textContent = `Tham gia (${joinedCount})`;
+}
+
+function renderTrips({ animateCards = false } = {}) {
   const ownedCount = allTrips.filter((t) => t.isOwner).length;
   const joinedCount = allTrips.filter((t) => !t.isOwner).length;
-  pillCountAll.textContent = String(allTrips.length);
-  pillCountOwned.textContent = String(ownedCount);
-  pillCountJoined.textContent = String(joinedCount);
+  updateRoleSelectOptions(allTrips.length, ownedCount, joinedCount);
+  syncDateFilterIndicator();
 
   const qNorm = normalizeSearch(searchQuery);
   const filtered = allTrips.filter((trip) => {
@@ -491,15 +669,35 @@ function renderTrips() {
       const hay = normalizeSearch(`${trip.title || ''} ${trip.trip_code || ''}`);
       if (!hay.includes(qNorm)) return false;
     }
+    if (filterDateFrom || filterDateTo) {
+      const ymd = toLocalYmd(getTripEffectiveDate(trip));
+      if (filterDateFrom && ymd < filterDateFrom) return false;
+      if (filterDateTo && ymd > filterDateTo) return false;
+    }
     return true;
   });
 
+  filtered.sort((a, b) => {
+    if (sortBy === 'oldest') {
+      return getTripEffectiveDate(a).getTime() - getTripEffectiveDate(b).getTime();
+    }
+    if (sortBy === 'spent_desc') {
+      return (b.summary?.totalSpent || 0) - (a.summary?.totalSpent || 0);
+    }
+    if (sortBy === 'spent_asc') {
+      return (a.summary?.totalSpent || 0) - (b.summary?.totalSpent || 0);
+    }
+    return getTripEffectiveDate(b).getTime() - getTripEffectiveDate(a).getTime();
+  });
+
+  const wasLoadingVisible = !tripsLoading.classList.contains('hidden');
   tripsGrid.replaceChildren();
   tripsLoading.classList.add('hidden');
 
   if (filtered.length === 0) {
     tripsGrid.classList.add('hidden');
-    tripsEmpty.classList.remove('hidden');
+    if (wasLoadingVisible) revealElement(tripsEmpty);
+    else tripsEmpty.classList.remove('hidden');
     if (allTrips.length === 0) {
       tripsEmpty.textContent = 'Bạn chưa có cuộc vui nào. Bấm "+ Tạo cuộc vui" để bắt đầu.';
     } else if (roleFilter === 'joined') {
@@ -511,20 +709,28 @@ function renderTrips() {
   }
 
   tripsEmpty.classList.add('hidden');
-  tripsGrid.classList.remove('hidden');
-  filtered.forEach((trip) => {
-    tripsGrid.appendChild(createTripSummaryCard(trip));
+  if (wasLoadingVisible) revealElement(tripsGrid);
+  else tripsGrid.classList.remove('hidden');
+
+  const shouldStagger = animateCards || wasLoadingVisible;
+  filtered.forEach((trip, idx) => {
+    const card = createTripSummaryCard(trip);
+    if (shouldStagger) {
+      card.classList.add('is-entering');
+      card.style.setProperty('--stagger-delay', `${Math.min(idx, 7) * 40}ms`);
+    }
+    tripsGrid.appendChild(card);
   });
 }
 
-roleFilterButtons.forEach((btn) => {
-  btn.addEventListener('click', () => {
-    roleFilter = btn.dataset.roleFilter || 'all';
-    roleFilterButtons.forEach((b) => {
-      b.setAttribute('aria-pressed', String(b === btn));
-    });
-    renderTrips();
-  });
+tripsSortSelect?.addEventListener('change', () => {
+  sortBy = tripsSortSelect.value || 'newest';
+  renderTrips({ animateCards: true });
+});
+
+tripsRoleSelect?.addEventListener('change', () => {
+  roleFilter = tripsRoleSelect.value || 'all';
+  renderTrips({ animateCards: true });
 });
 
 tripsSearchInput.addEventListener('input', () => {
@@ -532,6 +738,42 @@ tripsSearchInput.addEventListener('input', () => {
   renderTrips();
 });
 
+tripsDateFilterBtn?.addEventListener('click', (event) => {
+  event.stopPropagation();
+  const isHidden = tripsDatePopover.classList.contains('hidden');
+  setDatePopoverOpen(isHidden);
+});
+
+document.addEventListener('click', (event) => {
+  if (!tripsDatePopover || tripsDatePopover.classList.contains('hidden')) return;
+  if (
+    !tripsDatePopover.contains(event.target) &&
+    !tripsDateFilterBtn?.contains(event.target)
+  ) {
+    setDatePopoverOpen(false);
+  }
+});
+
+document.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape' && tripsDatePopover && !tripsDatePopover.classList.contains('hidden')) {
+    setDatePopoverOpen(false);
+    tripsDateFilterBtn?.focus();
+  }
+});
+
+async function fetchTripsData() {
+  const data = await apiGet('/api/trips');
+  const owned = (Array.isArray(data.owned) ? data.owned : []).map((t) => ({ ...t, isOwner: true }));
+  const recent = (Array.isArray(data.recent) ? data.recent : []).map((t) => ({ ...t, isOwner: false }));
+  allTrips = [...owned, ...recent].sort((a, b) => {
+    const tA = Date.parse(a.updated_at || '') || 0;
+    const tB = Date.parse(b.updated_at || '') || 0;
+    return tB - tA;
+  });
+  tripsLoaded = true;
+}
+
+// Manual reload (after initial hydration): shows the inline trips skeleton
 async function loadTrips() {
   if (!currentAccount) return;
   tripsLoading.classList.remove('hidden');
@@ -539,19 +781,11 @@ async function loadTrips() {
   tripsEmpty.classList.add('hidden');
 
   try {
-    const data = await apiGet('/api/trips');
-    const owned = (Array.isArray(data.owned) ? data.owned : []).map((t) => ({ ...t, isOwner: true }));
-    const recent = (Array.isArray(data.recent) ? data.recent : []).map((t) => ({ ...t, isOwner: false }));
-    allTrips = [...owned, ...recent].sort((a, b) => {
-      const tA = Date.parse(a.updated_at || '') || 0;
-      const tB = Date.parse(b.updated_at || '') || 0;
-      return tB - tA;
-    });
-    tripsLoaded = true;
-    renderTrips();
+    await fetchTripsData();
+    renderTrips({ animateCards: true });
   } catch (err) {
     tripsLoading.classList.add('hidden');
-    showToast(err.message || 'Không thể tải danh sách cuộc vui.', 'error');
+    showToast(err.message || 'Không thể tải danh sách cuộc vui', 'error');
   }
 }
 
@@ -602,7 +836,7 @@ createForm.addEventListener('submit', async (event) => {
       return;
     }
 
-    showToast('Đã tạo cuộc vui mới.');
+    showToast('Đã tạo cuộc vui mới');
     await loadTrips();
   } catch (err) {
     showToast(err.message, 'error');
@@ -657,8 +891,8 @@ function handlePermissionChange(nextPerm) {
       }
       showToast(
         res.share_permission === 'edit'
-          ? 'Đã chuyển sang chế độ Chỉnh sửa.'
-          : 'Đã chuyển sang chế độ Chỉ xem.'
+          ? 'Đã chuyển sang chế độ Chỉnh sửa'
+          : 'Đã chuyển sang chế độ Chỉ xem'
       );
     } catch (err) {
       if (prev) {
@@ -677,18 +911,18 @@ sharePermEditBtn.addEventListener('click', () => handlePermissionChange('edit'))
 copyShareCodeBtn.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(shareCodeValue.value);
-    showToast('Đã sao chép mã cuộc vui.');
+    showToast('Đã sao chép mã cuộc vui');
   } catch {
-    showToast('Không thể sao chép.', 'error');
+    showToast('Không thể sao chép', 'error');
   }
 });
 
 copyShareLinkBtn.addEventListener('click', async () => {
   try {
     await navigator.clipboard.writeText(shareLinkValue.value);
-    showToast('Đã sao chép liên kết chia sẻ.');
+    showToast('Đã sao chép liên kết chia sẻ');
   } catch {
-    showToast('Không thể sao chép.', 'error');
+    showToast('Không thể sao chép', 'error');
   }
 });
 
@@ -701,13 +935,31 @@ function openDeleteModal(trip) {
 
 confirmDeleteBtn.addEventListener('click', async () => {
   if (!pendingDeleteTrip) return;
+  const target = pendingDeleteTrip;
   confirmDeleteBtn.disabled = true;
   try {
-    await apiDelete(`/api/trips/code/${encodeURIComponent(pendingDeleteTrip.trip_code)}`);
+    await apiDelete(`/api/trips/code/${encodeURIComponent(target.trip_code)}`);
     closeModal(deleteDialog);
     pendingDeleteTrip = null;
-    showToast('Đã xóa cuộc vui.');
-    await loadTrips();
+
+    allTrips = allTrips.filter((t) => {
+      if (target.trip_id && t.trip_id) return t.trip_id !== target.trip_id;
+      return t.trip_code !== target.trip_code;
+    });
+    renderTrips();
+
+    try {
+      const recent = readRecentViewed().filter((item) => {
+        if (target.trip_id && item.trip_id) return item.trip_id !== target.trip_id;
+        return item.trip_code !== target.trip_code;
+      });
+      localStorage.setItem(RECENT_VIEWED_KEY, JSON.stringify(recent));
+      renderRecentViewed();
+    } catch {
+      // Ignore storage errors
+    }
+
+    showToast('Đã xóa cuộc vui');
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
@@ -803,7 +1055,7 @@ function renderHeader(account) {
         await apiPost('/api/auth/logout');
         tripsLoaded = false;
         allTrips = [];
-        showToast('Đã đăng xuất.');
+        showToast('Đã đăng xuất');
         await loadAuthState();
       } catch (err) {
         showToast(err.message, 'error');
@@ -830,7 +1082,7 @@ profileForm.addEventListener('submit', async (event) => {
     fillProfileForm(res.account);
     renderHeader(res.account);
     tripsGreeting.textContent = `Xin chào, ${res.account.display_name || res.account.email}`;
-    showToast('Đã lưu hồ sơ & ngân hàng VietQR.');
+    showToast('Đã lưu hồ sơ & ngân hàng VietQR');
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
@@ -883,55 +1135,89 @@ function showAuthErrorFromUrl() {
   window.history.replaceState({}, '', nextUrl);
 }
 
-async function loadAuthState() {
-  try {
-    const data = await apiGet('/api/auth/me');
-    currentAccount = data.authenticated ? data.account : null;
-    authResolved = true;
-    homeLoadingSkeleton?.classList.add('hidden');
-    homeRealContent?.classList.remove('hidden');
-    tripsAuthSkeleton?.classList.add('hidden');
-    renderHeader(currentAccount);
-
-    if (currentAccount) {
-      heroGuestCta.classList.add('hidden');
-      heroAuthCta.classList.remove('hidden');
-      tripsGuestCard.classList.add('hidden');
-      tripsAuthArea.classList.remove('hidden');
-      tripsGreeting.textContent = `Xin chào, ${currentAccount.display_name || currentAccount.email}`;
-      fillProfileForm(currentAccount);
-
-      if (activeTab === 'trips' && !tripsLoaded) {
-        await loadTrips();
-      }
-
-      const params = new URLSearchParams(window.location.search);
-      const openTarget = params.get('open');
-      if (openTarget === 'profile' || openTarget === 'settings') {
-        params.delete('open');
-        const nextQuery = params.toString();
-        window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
-        if (openTarget === 'profile') openProfileModal();
-        else openSettingsModal();
-      }
-    } else {
-      heroAuthCta.classList.add('hidden');
-      heroGuestCta.classList.remove('hidden');
-      tripsAuthArea.classList.add('hidden');
-      tripsGuestCard.classList.remove('hidden');
-    }
-  } catch (err) {
-    currentAccount = null;
-    authResolved = true;
-    homeLoadingSkeleton?.classList.add('hidden');
-    homeRealContent?.classList.remove('hidden');
-    tripsAuthSkeleton?.classList.add('hidden');
-    renderHeader(null);
+function applyAuthViewState() {
+  if (currentAccount) {
+    heroGuestCta.classList.add('hidden');
+    heroAuthCta.classList.remove('hidden');
+    tripsGuestCard.classList.add('hidden');
+    tripsGreeting.textContent = `Xin chào, ${currentAccount.display_name || currentAccount.email}`;
+    fillProfileForm(currentAccount);
+  } else {
     heroAuthCta.classList.add('hidden');
     heroGuestCta.classList.remove('hidden');
     tripsAuthArea.classList.add('hidden');
-    tripsGuestCard.classList.remove('hidden');
-    showToast(err.message, 'error');
+  }
+}
+
+// Reveal everything in one synchronous batch: header, skeleton removal and all content
+function finishInitialHydration() {
+  initialHydrationDone = true;
+  renderHeader(currentAccount);
+  homeLoadingSkeleton?.classList.add('hidden');
+  tripsAuthSkeleton?.classList.add('hidden');
+  revealElement(homeRealContent);
+  if (currentAccount) {
+    revealElement(tripsAuthArea);
+  } else {
+    revealElement(tripsGuestCard);
+  }
+  if (readRecentViewed().length > 0) {
+    revealElement(recentViewedSection);
+  }
+}
+
+async function loadAuthState() {
+  const isInitial = !initialHydrationDone;
+  let failure = null;
+
+  try {
+    const data = await apiGet('/api/auth/me');
+    currentAccount = data.authenticated ? data.account : null;
+  } catch (err) {
+    currentAccount = null;
+    failure = err;
+  }
+  authResolved = true;
+  applyAuthViewState();
+
+  const needTrips = Boolean(currentAccount) && activeTab === 'trips' && !tripsLoaded;
+
+  if (isInitial) {
+    // Keep header + skeletons up until trips settle too; no second inline skeleton flash
+    if (needTrips) {
+      try {
+        await fetchTripsData();
+      } catch (err) {
+        failure = failure || err;
+      }
+      tripsLoading.classList.add('hidden');
+      renderTrips();
+    }
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+    finishInitialHydration();
+  } else {
+    renderHeader(currentAccount);
+    if (currentAccount) {
+      revealElement(tripsAuthArea);
+      if (needTrips) await loadTrips();
+    } else {
+      tripsAuthArea.classList.add('hidden');
+      revealElement(tripsGuestCard);
+    }
+  }
+
+  if (failure) showToast(failure.message || 'Không thể tải dữ liệu', 'error');
+
+  if (currentAccount) {
+    const params = new URLSearchParams(window.location.search);
+    const openTarget = params.get('open');
+    if (openTarget === 'profile' || openTarget === 'settings') {
+      params.delete('open');
+      const nextQuery = params.toString();
+      window.history.replaceState({}, '', `${window.location.pathname}${nextQuery ? `?${nextQuery}` : ''}`);
+      if (openTarget === 'profile') openProfileModal();
+      else openSettingsModal();
+    }
   }
 }
 
@@ -939,5 +1225,6 @@ async function loadAuthState() {
 populateBanks();
 showAuthErrorFromUrl();
 renderRecentViewed();
+initRecentDragScroll();
 switchTab(getTabFromUrl(), { pushUrl: false, animateIndicator: false });
 loadAuthState();
