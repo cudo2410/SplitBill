@@ -12,14 +12,58 @@ let cachedSheetsClient = null;
 let cachedDriveClient = null;
 let cachedDriveAuthMode = null;
 
-export function loadOAuthClientCredentials() {
-  if (!config.oauthClientFile || !fs.existsSync(config.oauthClientFile)) {
-    throw new Error('Không tìm thấy file Google OAuth Client JSON. Kiểm tra GOOGLE_OAUTH_CLIENT_FILE.');
+function parseJsonCredential(rawText, label) {
+  const trimmed = String(rawText || '').trim();
+  if (!trimmed) {
+    throw new Error(`Dữ liệu ${label} trống.`);
   }
-  const raw = JSON.parse(fs.readFileSync(config.oauthClientFile, 'utf8'));
-  const cfg = raw.web || raw.installed;
+  try {
+    return JSON.parse(trimmed);
+  } catch {
+    try {
+      const decoded = Buffer.from(trimmed, 'base64').toString('utf8');
+      return JSON.parse(decoded);
+    } catch {
+      throw new Error(`${label} không phải JSON hợp lệ (hỗ trợ JSON thuần hoặc Base64).`);
+    }
+  }
+}
+
+export function loadServiceAccountCredentials() {
+  if (config.serviceAccountJson) {
+    const parsed = parseJsonCredential(config.serviceAccountJson, 'GOOGLE_SERVICE_ACCOUNT_JSON');
+    if (typeof parsed?.private_key === 'string') {
+      parsed.private_key = parsed.private_key.replace(/\\n/g, '\n');
+    }
+    return parsed;
+  }
+  if (!config.serviceAccountFile || !fs.existsSync(config.serviceAccountFile)) {
+    throw new Error(
+      'Không tìm thấy Service Account credential. Kiểm tra GOOGLE_SERVICE_ACCOUNT_JSON hoặc GOOGLE_SERVICE_ACCOUNT_FILE (/etc/secrets/...).'
+    );
+  }
+  const raw = fs.readFileSync(config.serviceAccountFile, 'utf8');
+  return parseJsonCredential(raw, 'File Service Account JSON');
+}
+
+export function loadOAuthClientCredentials() {
+  const rawParsed = config.oauthClientJson
+    ? parseJsonCredential(config.oauthClientJson, 'GOOGLE_OAUTH_CLIENT_JSON')
+    : (() => {
+        if (!config.oauthClientFile || !fs.existsSync(config.oauthClientFile)) {
+          throw new Error(
+            'Không tìm thấy Google OAuth Client credential. Kiểm tra GOOGLE_OAUTH_CLIENT_JSON hoặc GOOGLE_OAUTH_CLIENT_FILE (/etc/secrets/...).'
+          );
+        }
+        return parseJsonCredential(
+          fs.readFileSync(config.oauthClientFile, 'utf8'),
+          'File Google OAuth Client JSON'
+        );
+      })();
+
+  const cfg = rawParsed.web || rawParsed.installed;
   if (!cfg?.client_id || !cfg?.client_secret) {
-    throw new Error('File Google OAuth Client JSON thiếu client_id hoặc client_secret.');
+    throw new Error('Google OAuth Client JSON thiếu client_id hoặc client_secret.');
   }
   return {
     clientId: cfg.client_id,
@@ -30,8 +74,19 @@ export function loadOAuthClientCredentials() {
 function getGoogleAuth() {
   if (cachedAuth) return cachedAuth;
 
+  if (config.serviceAccountJson) {
+    const credentials = loadServiceAccountCredentials();
+    cachedAuth = new google.auth.GoogleAuth({
+      credentials,
+      scopes: SCOPES,
+    });
+    return cachedAuth;
+  }
+
   if (!config.serviceAccountFile || !fs.existsSync(config.serviceAccountFile)) {
-    throw new Error('Không tìm thấy file Service Account JSON. Kiểm tra biến GOOGLE_SERVICE_ACCOUNT_FILE.');
+    throw new Error(
+      'Không tìm thấy file Service Account JSON. Kiểm tra GOOGLE_SERVICE_ACCOUNT_JSON hoặc GOOGLE_SERVICE_ACCOUNT_FILE.'
+    );
   }
 
   cachedAuth = new google.auth.GoogleAuth({
@@ -79,12 +134,8 @@ export function getDriveClient() {
 
 export function getServiceAccountEmail() {
   try {
-    if (!config.serviceAccountFile || !fs.existsSync(config.serviceAccountFile)) {
-      return null;
-    }
-    const raw = fs.readFileSync(config.serviceAccountFile, 'utf8');
-    const parsed = JSON.parse(raw);
-    return typeof parsed.client_email === 'string' ? parsed.client_email : null;
+    const parsed = loadServiceAccountCredentials();
+    return typeof parsed?.client_email === 'string' ? parsed.client_email : null;
   } catch {
     return null;
   }
