@@ -12,7 +12,10 @@
   <link rel="stylesheet" href="/css/trip.css" />
 </head>
 <body>
-  <header class="topbar">
+  <header class="topbar is-loading">
+    <div class="topbar-skeleton-strip" role="status" aria-label="Đang tải thanh điều hướng">
+      <span class="skeleton topbar-skeleton-bar" aria-hidden="true"></span>
+    </div>
     <div class="topbar-inner">
       <a class="brand" href="/">
         <span class="brand-mark">SB</span>
@@ -27,19 +30,149 @@
       </nav>
 
       <div class="topbar-actions">
-        <button id="open-share-btn" class="btn btn-sm hidden" type="button">Chia sẻ</button>
         <button id="theme-toggle" class="icon-btn" type="button" aria-label="Chuyển giao diện sáng/tối"></button>
-        <div id="header-auth" class="header-auth">
-          <span class="muted">Đang tải...</span>
-        </div>
+        <div id="header-auth" class="header-auth"></div>
       </div>
     </div>
   </header>
 
   <main class="container">
-    <section id="loading-card" class="card">
-      <div class="muted">Đang tải thông tin cuộc vui...</div>
-    </section>
+    <div id="loading-card" class="trip-loading-skeleton" role="status" aria-label="Đang tải thông tin cuộc vui">
+      <section class="card trip-skel-subbar" aria-hidden="true">
+        <div class="trip-skel-subbar-left">
+          <span class="skeleton trip-skel-subbar-title"></span>
+          <span class="skeleton trip-skel-subbar-pill"></span>
+          <span class="skeleton trip-skel-subbar-pill-wide"></span>
+        </div>
+        <div class="trip-skel-subbar-right">
+          <span class="skeleton trip-skel-updated"></span>
+          <span class="skeleton trip-skel-share-btn"></span>
+        </div>
+      </section>
+
+      <div class="trip-skel-grid" aria-hidden="true">
+        <div class="trip-col">
+          <section class="card mb-0">
+            <div class="trip-skel-toolbar">
+              <span class="skeleton trip-skel-heading"></span>
+              <div class="trip-skel-toolbar-right">
+                <span class="skeleton trip-skel-btn-md"></span>
+                <span class="skeleton trip-skel-btn-sm"></span>
+              </div>
+            </div>
+
+            <div class="trip-skel-filters">
+              <span class="skeleton trip-skel-search"></span>
+              <span class="skeleton trip-skel-select"></span>
+              <span class="skeleton trip-skel-select"></span>
+            </div>
+
+            <div class="trip-skel-table">
+              <div class="trip-skel-row">
+                <span class="skeleton trip-skel-cell-stt"></span>
+                <span class="skeleton trip-skel-cell-name"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-users"></span>
+              </div>
+              <div class="trip-skel-row">
+                <span class="skeleton trip-skel-cell-stt"></span>
+                <span class="skeleton trip-skel-cell-name"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-users"></span>
+              </div>
+              <div class="trip-skel-row">
+                <span class="skeleton trip-skel-cell-stt"></span>
+                <span class="skeleton trip-skel-cell-name"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-users"></span>
+              </div>
+              <div class="trip-skel-row">
+                <span class="skeleton trip-skel-cell-stt"></span>
+                <span class="skeleton trip-skel-cell-name"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-users"></span>
+              </div>
+              <div class="trip-skel-row">
+                <span class="skeleton trip-skel-cell-stt"></span>
+                <span class="skeleton trip-skel-cell-name"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-num"></span>
+                <span class="skeleton trip-skel-cell-users"></span>
+              </div>
+              <div class="trip-skel-payer-row">
+                <span class="skeleton trip-skel-payer-label"></span>
+                <span class="skeleton trip-skel-payer-sum"></span>
+              </div>
+            </div>
+
+            <div class="trip-skel-actions">
+              <span class="skeleton trip-skel-btn-md"></span>
+              <span class="skeleton trip-skel-btn-lg"></span>
+            </div>
+          </section>
+        </div>
+
+        <div class="trip-col">
+          <section class="card mb-0">
+            <div class="trip-skel-toolbar">
+              <span class="skeleton trip-skel-heading-sm"></span>
+            </div>
+            <div class="trip-skel-stats">
+              <div class="trip-skel-stats-row">
+                <span class="skeleton trip-skel-stat-name"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-pill"></span>
+              </div>
+              <div class="trip-skel-stats-row">
+                <span class="skeleton trip-skel-stat-name"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-pill"></span>
+              </div>
+              <div class="trip-skel-stats-row">
+                <span class="skeleton trip-skel-stat-name"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-pill"></span>
+              </div>
+              <div class="trip-skel-stats-row">
+                <span class="skeleton trip-skel-stat-name"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-pill"></span>
+              </div>
+              <div class="trip-skel-stats-row is-total">
+                <span class="skeleton trip-skel-stat-name"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-num"></span>
+                <span class="skeleton trip-skel-stat-pill"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="card mb-0">
+            <div class="trip-skel-toolbar">
+              <span class="skeleton trip-skel-heading-sm"></span>
+            </div>
+            <div class="trip-skel-transfers">
+              <div class="trip-skel-transfer-row">
+                <span class="skeleton trip-skel-transfer-text"></span>
+                <span class="skeleton trip-skel-btn-sm"></span>
+              </div>
+              <div class="trip-skel-transfer-row">
+                <span class="skeleton trip-skel-transfer-text"></span>
+                <span class="skeleton trip-skel-btn-sm"></span>
+              </div>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
 
     <section id="error-card" class="card hidden">
       <h2 class="mb-xs">Không thể mở cuộc vui</h2>
@@ -50,14 +183,30 @@
     <div id="trip-content" class="hidden">
       <section id="trip-subbar" class="card trip-subbar">
         <div class="trip-subbar-left">
-          <h1 id="trip-title" class="trip-subbar-title"></h1>
+          <div class="trip-title-wrap">
+            <h1 id="trip-title" class="trip-subbar-title"></h1>
+            <button id="edit-trip-title-btn" class="icon-btn trip-title-edit-btn hidden" type="button" aria-label="Sửa tên cuộc vui" title="Sửa tên cuộc vui">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.12 2.12 0 1 1 3 3L7 19l-4 1 1-4Z"></path>
+              </svg>
+            </button>
+          </div>
+          <form id="edit-trip-title-form" class="trip-title-edit-form hidden">
+            <label class="visually-hidden" for="edit-trip-title-input">Tên cuộc vui</label>
+            <input id="edit-trip-title-input" class="form-control trip-title-edit-input" type="text" maxlength="120" required />
+            <button id="save-trip-title-btn" class="btn btn-primary btn-sm" type="submit">Lưu</button>
+            <button id="cancel-trip-title-btn" class="btn btn-sm" type="button">Hủy</button>
+          </form>
           <div class="trip-meta">
             <span id="trip-code-pill" class="code-pill"></span>
             <span id="role-badge" class="badge neutral"></span>
-            <span id="share-badge" class="badge neutral"></span>
           </div>
         </div>
-        <span id="trip-updated" class="muted text-xs"></span>
+        <div class="trip-subbar-right">
+          <span id="trip-updated" class="muted text-xs"></span>
+          <button id="open-share-btn" class="btn btn-primary btn-sm hidden" type="button">Chia sẻ</button>
+        </div>
       </section>
 
       <div id="readonly-notice" class="notice-box readonly hidden">
@@ -71,6 +220,7 @@
             <div class="section-toolbar">
               <h2 id="bills-heading">Bảng chi tiêu chi tiết</h2>
               <div class="save-status-group">
+                <button id="open-receipt-scan-btn" class="btn btn-primary btn-sm hidden" type="button">Quét hóa đơn</button>
                 <span id="save-status-badge" class="save-status-badge ok" aria-live="polite">Đã lưu</span>
                 <button id="retry-save-btn" class="btn btn-sm btn-danger-ghost hidden" type="button">Thử lưu lại</button>
               </div>
@@ -85,11 +235,18 @@
                 aria-label="Tìm mặt hàng hoặc ghi chú"
               />
               <select
-                id="member-filter-select"
-                class="form-control filter-member-select"
-                aria-label="Lọc theo thành viên"
+                id="payer-filter-select"
+                class="form-control filter-select"
+                aria-label="Lọc theo người thanh toán"
               >
-                <option value="">Tất cả thành viên</option>
+                <option value="">Người thanh toán: Tất cả</option>
+              </select>
+              <select
+                id="consumer-filter-select"
+                class="form-control filter-select"
+                aria-label="Lọc theo người dùng"
+              >
+                <option value="">Người dùng: Tất cả</option>
               </select>
             </div>
 
@@ -204,9 +361,6 @@
             <button type="button" id="share-perm-view" aria-pressed="true">Chỉ xem</button>
             <button type="button" id="share-perm-edit" aria-pressed="false">Chỉnh sửa</button>
           </div>
-          <span class="muted text-xs">
-            Quyền được kiểm tra trực tiếp trên Server. Sửa tham số URL không thể tự nâng quyền.
-          </span>
         </div>
 
         <hr class="divider-line" />
@@ -228,8 +382,7 @@
         </div>
       </div>
 
-      <div class="dialog-footer footer-between">
-        <button type="button" id="regen-code-btn" class="btn btn-danger-ghost btn-sm">Đổi mã mới</button>
+      <div class="dialog-footer">
         <button type="button" class="btn btn-primary" data-close-dialog>Xong</button>
       </div>
     </div>
@@ -313,7 +466,7 @@
   </dialog>
 
   <!-- Dialog: Mã VietQR chuyển khoản -->
-  <dialog id="vietqr-dialog" class="app-dialog" closedby="any" aria-labelledby="vietqr-dialog-title">
+  <dialog id="vietqr-dialog" class="app-dialog vietqr-dialog" closedby="any" aria-labelledby="vietqr-dialog-title">
     <div class="dialog-inner">
       <div class="dialog-header">
         <h2 id="vietqr-dialog-title">Thực hiện chuyển khoản</h2>
@@ -325,43 +478,182 @@
       </div>
 
       <div class="dialog-body">
-        <div class="qr-panel">
-          <div id="qr-transfer-route" class="qr-panel-title"></div>
-          <div id="qr-transfer-missing" class="qr-placeholder hidden"></div>
-          <div id="qr-transfer-plate" class="qr-plate hidden">
-            <img id="qr-transfer-img" alt="Mã VietQR chuyển khoản" />
-          </div>
-
-          <div class="qr-details-grid">
-            <div class="qr-detail-item">
-              <span class="qr-detail-label">Ngân hàng</span>
-              <span id="qr-bank-label" class="qr-detail-value"></span>
-            </div>
-            <div class="qr-detail-item">
-              <span class="qr-detail-label">Số tài khoản</span>
-              <div class="qr-detail-actions">
-                <span id="qr-account-label" class="qr-detail-value"></span>
-                <button type="button" id="copy-qr-account-btn" class="btn btn-sm">Sao chép</button>
-              </div>
-            </div>
-            <div class="qr-detail-item">
-              <span class="qr-detail-label">Số tiền</span>
-              <div class="qr-detail-actions">
-                <span id="qr-amount-label" class="qr-detail-value"></span>
-                <button type="button" id="copy-qr-amount-btn" class="btn btn-sm">Sao chép</button>
-              </div>
+        <div class="qr-panel vietqr-layout">
+          <div class="vietqr-left">
+            <div id="qr-transfer-missing" class="qr-placeholder hidden"></div>
+            <div id="qr-transfer-plate" class="qr-plate hidden">
+              <img id="qr-transfer-img" alt="Mã VietQR chuyển khoản" />
             </div>
           </div>
 
-          <p class="inline-note-text text-center">
-            Nội dung chuyển khoản được để trống để ứng dụng ngân hàng tự điền.
-          </p>
+          <div class="vietqr-right">
+            <div id="qr-transfer-route" class="qr-panel-title"></div>
+            <div class="qr-details-grid">
+              <div class="qr-detail-item">
+                <span class="qr-detail-label">Ngân hàng</span>
+                <span id="qr-bank-label" class="qr-detail-value"></span>
+              </div>
+              <div class="qr-detail-item qr-detail-account-item">
+                <div class="qr-detail-main-row">
+                  <span class="qr-detail-label">Số tài khoản</span>
+                  <div class="qr-detail-actions">
+                    <span id="qr-account-label" class="qr-detail-value"></span>
+                    <button type="button" id="copy-qr-account-btn" class="btn btn-sm">Sao chép</button>
+                  </div>
+                </div>
+                <div id="qr-owner-row" class="qr-detail-owner-row hidden">
+                  <span class="qr-detail-owner-caption">Chủ tài khoản</span>
+                  <span id="qr-owner-label" class="qr-detail-owner-value"></span>
+                </div>
+              </div>
+              <div class="qr-detail-item">
+                <span class="qr-detail-label">Số tiền</span>
+                <div class="qr-detail-actions">
+                  <span id="qr-amount-label" class="qr-detail-value"></span>
+                  <button type="button" id="copy-qr-amount-btn" class="btn btn-sm">Sao chép</button>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
       <div class="dialog-footer">
         <button type="button" class="btn" data-close-dialog>Đóng</button>
         <button type="button" id="mark-transfer-done-btn" class="btn btn-primary hidden">Đã chuyển khoản</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Quét hóa đơn & đối chiếu song song -->
+  <dialog id="receipt-scan-dialog" class="app-dialog receipt-dialog" closedby="any" aria-labelledby="receipt-scan-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="receipt-scan-title">Quét hóa đơn</h2>
+        <div class="dialog-header-actions">
+          <button type="button" id="receipt-minimize-btn" class="icon-btn" aria-label="Thu nhỏ xuống góc phải" title="Thu nhỏ">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M5 12h14"></path>
+            </svg>
+          </button>
+          <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="dialog-body">
+        <input id="receipt-file-input" type="file" accept="image/*" class="hidden" />
+
+        <div id="receipt-dropzone" class="receipt-dropzone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả ảnh hóa đơn">
+          <div class="receipt-dropzone-title">Kéo thả, dán (Ctrl+V) hoặc chọn ảnh hóa đơn</div>
+          <span class="btn btn-primary btn-sm">Chọn ảnh</span>
+        </div>
+
+        <div id="receipt-review-grid" class="receipt-review-grid hidden">
+          <div class="receipt-preview-col">
+            <div class="receipt-preview-box">
+              <img id="receipt-preview-img" alt="Xem trước ảnh hóa đơn" />
+            </div>
+            <button id="receipt-pick-another-btn" class="btn btn-sm" type="button">Chọn ảnh khác</button>
+          </div>
+
+          <div class="receipt-results-col">
+            <div id="receipt-scanning-state" class="receipt-scanning-state hidden">
+              <div class="scan-spinner" aria-hidden="true"></div>
+              <div id="receipt-scanning-text" class="text-strong">Đang đọc hóa đơn...</div>
+            </div>
+
+            <div id="receipt-scan-error" class="alert alert-error hidden" role="alert"></div>
+
+            <div id="receipt-results-pane" class="receipt-results-pane hidden">
+              <div class="scan-meta-row">
+                <div class="form-group mb-0">
+                  <label for="scan-store-input">Cửa hàng / hóa đơn</label>
+                  <input id="scan-store-input" class="form-control" type="text" placeholder="VD: WinMart" />
+                </div>
+                <div class="form-group mb-0">
+                  <label for="scan-payer-select">Người thanh toán</label>
+                  <select id="scan-payer-select" class="form-control"></select>
+                </div>
+              </div>
+
+              <div id="scan-totals-bar" class="scan-totals-bar">
+                <div class="scan-total-item">
+                  <span class="scan-total-label">Tổng in trên bill</span>
+                  <strong id="scan-printed-total">0đ</strong>
+                </div>
+                <div class="scan-total-item">
+                  <span class="scan-total-label">Tổng các dòng đã đọc</span>
+                  <strong id="scan-computed-total">0đ</strong>
+                </div>
+              </div>
+
+              <div id="scan-mismatch-banner" class="scan-mismatch-box hidden">
+                <span id="scan-mismatch-text"></span>
+                <button id="rescan-pro-btn" class="btn btn-sm" type="button">Quét lại chính xác hơn</button>
+              </div>
+
+              <div class="scan-items-wrapper">
+                <table class="scan-items-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Tên món</th>
+                      <th scope="col" class="num">Đơn giá</th>
+                      <th scope="col" class="num">SL</th>
+                      <th scope="col" class="num">Thành tiền</th>
+                      <th scope="col" aria-label="Xóa"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="scan-items-tbody"></tbody>
+                </table>
+              </div>
+
+              <div class="scan-items-footer">
+                <button id="scan-add-row-btn" class="btn btn-sm" type="button">+ Thêm dòng</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="dialog-footer">
+        <button id="receipt-cancel-btn" type="button" class="btn">Hủy</button>
+        <button id="scan-apply-btn" type="button" class="btn btn-primary" disabled>Thêm vào bảng chi tiêu</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Dialog: Xem ảnh hóa đơn đã lưu trên Drive -->
+  <dialog id="receipt-viewer-dialog" class="app-dialog wide" closedby="any" aria-labelledby="receipt-viewer-title">
+    <div class="dialog-inner">
+      <div class="dialog-header">
+        <h2 id="receipt-viewer-title">Ảnh hóa đơn đã lưu</h2>
+        <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M18 6 6 18M6 6l12 12"></path>
+          </svg>
+        </button>
+      </div>
+
+      <div class="dialog-body">
+        <div id="receipt-viewer-frame" class="receipt-viewer-frame">
+          <img id="receipt-viewer-img" class="receipt-viewer-img" alt="Ảnh hóa đơn đã lưu" />
+        </div>
+      </div>
+
+      <div class="dialog-footer footer-between">
+        <div class="viewer-zoom-controls" role="group" aria-label="Thu phóng ảnh hóa đơn">
+          <button id="viewer-zoom-out" class="btn btn-sm" type="button" aria-label="Thu nhỏ">-</button>
+          <button id="viewer-zoom-reset" class="btn btn-sm viewer-zoom-label" type="button" aria-label="Đặt lại tỷ lệ 100%">100%</button>
+          <button id="viewer-zoom-in" class="btn btn-sm" type="button" aria-label="Phóng to">+</button>
+        </div>
+        <div class="viewer-footer-actions">
+          <a id="receipt-viewer-link" class="btn btn-sm" href="#" target="_blank" rel="noopener noreferrer">Mở tab mới</a>
+          <button type="button" class="btn btn-primary" data-close-dialog>Đóng</button>
+        </div>
       </div>
     </div>
   </dialog>
@@ -376,7 +668,21 @@
     <div id="popover-members-list" class="popover-members-list"></div>
   </div>
 
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <button type="button" id="receipt-mini-widget" class="receipt-mini-widget hidden" aria-label="Mở lại cửa sổ quét hóa đơn">
+    <span class="mini-progress-wrap" aria-hidden="true">
+      <svg class="mini-progress-svg" viewBox="0 0 40 40" width="40" height="40">
+        <circle class="mini-progress-track" cx="20" cy="20" r="16"></circle>
+        <circle id="receipt-mini-ring" class="mini-progress-bar" cx="20" cy="20" r="16"></circle>
+      </svg>
+      <span id="receipt-mini-percent" class="mini-progress-label">0%</span>
+    </span>
+    <span class="mini-widget-text">
+      <span id="receipt-mini-title" class="mini-widget-title">Đang quét hóa đơn...</span>
+      <span id="receipt-mini-sub" class="mini-widget-sub">Bấm để mở lại</span>
+    </span>
+  </button>
+
+  <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
 
   <script type="module" src="/js/trip.js"></script>
 </body>

@@ -27,9 +27,11 @@ const CONFIG_LABELS = {
   hasOAuthClientFile: 'File Google OAuth Client JSON',
   hasSpreadsheetId: 'Biến SPREADSHEET_ID',
   hasDriveRootFolderId: 'Biến DRIVE_ROOT_FOLDER_ID',
+  hasDriveOAuthRefreshToken: 'Token Drive OAuth (upload ảnh)',
   hasGeminiApiKey: 'Biến GEMINI_API_KEY',
 };
 
+const topbarEl = document.querySelector('header.topbar');
 const brandHomeLink = document.getElementById('brand-home-link');
 const topbarNav = document.getElementById('topbar-nav');
 const navPillIndicator = document.getElementById('nav-pill-indicator');
@@ -46,6 +48,8 @@ const joinForm = document.getElementById('join-form');
 const joinCodeInput = document.getElementById('join-code-input');
 const joinSubmitBtn = document.getElementById('join-submit-btn');
 const joinError = document.getElementById('join-error');
+const homeLoadingSkeleton = document.getElementById('home-loading-skeleton');
+const homeRealContent = document.getElementById('home-real-content');
 const heroAuthCta = document.getElementById('hero-auth-cta');
 const heroGuestCta = document.getElementById('hero-guest-cta');
 const heroCreateBtn = document.getElementById('hero-create-btn');
@@ -54,6 +58,7 @@ const heroCreateBtn = document.getElementById('hero-create-btn');
 const recentViewedSection = document.getElementById('recent-viewed-section');
 const recentViewedList = document.getElementById('recent-viewed-list');
 const clearRecentBtn = document.getElementById('clear-recent-btn');
+const tripsAuthSkeleton = document.getElementById('trips-auth-skeleton');
 const tripsGuestCard = document.getElementById('trips-guest-card');
 const tripsAuthArea = document.getElementById('trips-auth-area');
 const tripsGreeting = document.getElementById('trips-greeting');
@@ -83,7 +88,6 @@ const shareCodeValue = document.getElementById('share-code-value');
 const shareLinkValue = document.getElementById('share-link-value');
 const copyShareCodeBtn = document.getElementById('copy-share-code-btn');
 const copyShareLinkBtn = document.getElementById('copy-share-link-btn');
-const regenCodeBtn = document.getElementById('regen-code-btn');
 
 const deleteDialog = enhanceDialog(document.getElementById('delete-trip-dialog'));
 const deleteTripName = document.getElementById('delete-trip-name');
@@ -124,6 +128,8 @@ let currentAccount = null;
 let authResolved = false;
 let currentSaEmail = '';
 let toastTimer = null;
+let permSyncTimer = null;
+let lastConfirmedPerm = null;
 
 let activeTab = 'home';
 let allTrips = [];
@@ -138,10 +144,31 @@ initThemeToggle(themeToggleBtn);
 
 function showToast(message, type = 'ok') {
   toastEl.textContent = message;
-  toastEl.className = `toast show ${type}`;
+  toastEl.className = `toast ${type}`;
+  try {
+    if (typeof toastEl.showPopover === 'function' && !toastEl.matches(':popover-open')) {
+      toastEl.showPopover();
+    }
+  } catch {
+    // Fallback for browsers without Popover API
+  }
+  requestAnimationFrame(() => {
+    toastEl.className = `toast show ${type}`;
+  });
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastEl.className = 'toast';
+    setTimeout(() => {
+      if (!toastEl.classList.contains('show')) {
+        try {
+          if (typeof toastEl.hidePopover === 'function' && toastEl.matches(':popover-open')) {
+            toastEl.hidePopover();
+          }
+        } catch {
+          // Ignore
+        }
+      }
+    }, 220);
   }, 2800);
 }
 
@@ -292,7 +319,18 @@ function readRecentViewed() {
   try {
     const raw = localStorage.getItem(RECENT_VIEWED_KEY);
     const parsed = JSON.parse(raw || '[]');
-    return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
+    if (!Array.isArray(parsed)) return [];
+    const seen = new Set();
+    const deduped = [];
+    for (const item of parsed) {
+      if (!item || (!item.trip_id && !item.trip_code)) continue;
+      const key = item.trip_id ? `id:${item.trip_id}` : `code:${item.trip_code}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      deduped.push(item);
+      if (deduped.length >= 6) break;
+    }
+    return deduped;
   } catch {
     return [];
   }
@@ -607,33 +645,51 @@ function syncShareModalUI() {
 
 function openShareModal(trip) {
   activeShareTrip = trip;
+  lastConfirmedPerm = trip.share_permission;
   syncShareModalUI();
   openModal(shareDialog);
 }
 
-async function handlePermissionChange(nextPerm) {
+function handlePermissionChange(nextPerm) {
   if (!activeShareTrip || activeShareTrip.share_permission === nextPerm) return;
-  sharePermViewBtn.disabled = true;
-  sharePermEditBtn.disabled = true;
-  try {
-    const res = await apiPatch(
-      `/api/trips/code/${encodeURIComponent(activeShareTrip.trip_code)}/share`,
-      { share_permission: nextPerm }
-    );
-    activeShareTrip.share_permission = res.share_permission;
-    syncShareModalUI();
-    renderTrips();
-    showToast(
-      res.share_permission === 'edit'
-        ? 'Đã chuyển mã/link sang chế độ Chỉnh sửa.'
-        : 'Đã chuyển mã/link sang chế độ Chỉ xem.'
-    );
-  } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    sharePermViewBtn.disabled = false;
-    sharePermEditBtn.disabled = false;
+  const targetTrip = activeShareTrip;
+  if (lastConfirmedPerm === null) {
+    lastConfirmedPerm = targetTrip.share_permission;
   }
+
+  targetTrip.share_permission = nextPerm;
+  syncShareModalUI();
+  renderTrips();
+
+  clearTimeout(permSyncTimer);
+  permSyncTimer = setTimeout(async () => {
+    const desired = targetTrip.share_permission;
+    const prev = lastConfirmedPerm;
+    try {
+      const res = await apiPatch(
+        `/api/trips/code/${encodeURIComponent(targetTrip.trip_code)}/share`,
+        { share_permission: desired }
+      );
+      lastConfirmedPerm = res.share_permission;
+      if (targetTrip.share_permission === desired) {
+        targetTrip.share_permission = res.share_permission;
+        syncShareModalUI();
+        renderTrips();
+      }
+      showToast(
+        res.share_permission === 'edit'
+          ? 'Đã chuyển sang chế độ Chỉnh sửa.'
+          : 'Đã chuyển sang chế độ Chỉ xem.'
+      );
+    } catch (err) {
+      if (prev) {
+        targetTrip.share_permission = prev;
+        syncShareModalUI();
+        renderTrips();
+      }
+      showToast(err.message, 'error');
+    }
+  }, 250);
 }
 
 sharePermViewBtn.addEventListener('click', () => handlePermissionChange('view'));
@@ -654,24 +710,6 @@ copyShareLinkBtn.addEventListener('click', async () => {
     showToast('Đã sao chép liên kết chia sẻ.');
   } catch {
     showToast('Không thể sao chép.', 'error');
-  }
-});
-
-regenCodeBtn.addEventListener('click', async () => {
-  if (!activeShareTrip) return;
-  regenCodeBtn.disabled = true;
-  try {
-    const res = await apiPost(
-      `/api/trips/code/${encodeURIComponent(activeShareTrip.trip_code)}/regenerate-code`
-    );
-    activeShareTrip.trip_code = res.trip_code;
-    syncShareModalUI();
-    showToast(`Đã đổi sang mã mới: ${res.trip_code}`);
-    await loadTrips();
-  } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    regenCodeBtn.disabled = false;
   }
 });
 
@@ -795,6 +833,8 @@ function renderHeader(account) {
     loginHref: '/login.html',
     registerHref: '/register.html',
   });
+  topbarEl?.classList.remove('is-loading');
+  positionNavIndicator({ animate: false });
 }
 
 profileForm.addEventListener('submit', async (event) => {
@@ -872,6 +912,9 @@ async function loadAuthState() {
     }
     currentAccount = data.authenticated ? data.account : null;
     authResolved = true;
+    homeLoadingSkeleton?.classList.add('hidden');
+    homeRealContent?.classList.remove('hidden');
+    tripsAuthSkeleton?.classList.add('hidden');
     renderHeader(currentAccount);
 
     if (currentAccount) {
@@ -904,6 +947,9 @@ async function loadAuthState() {
   } catch (err) {
     currentAccount = null;
     authResolved = true;
+    homeLoadingSkeleton?.classList.add('hidden');
+    homeRealContent?.classList.remove('hidden');
+    tripsAuthSkeleton?.classList.add('hidden');
     renderHeader(null);
     heroAuthCta.classList.add('hidden');
     heroGuestCta.classList.remove('hidden');
@@ -974,13 +1020,16 @@ async function loadHealth() {
     );
 
     const drive = data.checks?.drive || {};
+    const driveModeLabel = drive.authMode === 'oauth_user'
+      ? 'OAuth 5TB/Cá nhân'
+      : 'Service Account - chỉ đọc/tạo thư mục';
     checksList.appendChild(
       createStatusRow(
         'Google Drive',
         drive.ok ? 'Kết nối OK' : 'Chưa kết nối',
         drive.ok ? 'ok' : 'err',
         drive.ok
-          ? `Thư mục: ${drive.folderName} - Quyền ghi: ${drive.canAddChildren ? 'Có' : 'Không'}`
+          ? `Thư mục: ${drive.folderName} - Chế độ: ${driveModeLabel} - Quyền ghi: ${drive.canAddChildren ? 'Có' : 'Không'}`
           : drive.message || drive.reason || 'Lỗi không xác định'
       )
     );

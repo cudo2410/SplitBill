@@ -494,3 +494,218 @@
   font-size: 0.92rem;
   line-height: 1.55;
 }
+
+/* ===== Full Home Page Skeleton (Synced with Header & Auth) ===== */
+.home-skeleton-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.home-skel-hero {
+  border-radius: 20px;
+  padding: clamp(26px, 4.5vw, 48px) clamp(20px, 4vw, 48px);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-xs);
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 28px;
+  align-items: center;
+}
+
+@media (min-width: 860px) {
+  .home-skel-hero {
+    grid-template-columns: minmax(340px, 0.92fr) minmax(0, 1.08fr);
+    gap: clamp(28px, 4vw, 52px);
+  }
+}
+
+.home-skel-eyebrow {
+  width: 220px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.home-skel-join-box {
+  width: 100%;
+  padding: 18px;
+  border-radius: var(--radius-lg);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-skel-label {
+  width: 140px;
+  height: 14px;
+}
+
+.home-skel-input {
+  width: 100%;
+  height: 46px;
+  border-radius: var(--radius-sm);
+}
+
+.home-skel-submit {
+  width: 100%;
+  height: 46px;
+  border-radius: var(--radius-sm);
+}
+
+.home-skel-cta-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.home-skel-cta-solid {
+  width: 174px;
+  height: 38px;
+  border-radius: 999px;
+}
+
+.home-skel-cta-ghost {
+  width: 152px;
+  height: 38px;
+  border-radius: 999px;
+}
+
+.home-skel-heading-group {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-skel-h1-a {
+  width: 92%;
+  height: 34px;
+  border-radius: 8px;
+}
+
+.home-skel-h1-b {
+  width: 72%;
+  height: 34px;
+  border-radius: 8px;
+}
+
+.home-skel-p-a {
+  width: 88%;
+  height: 16px;
+  margin-top: 6px;
+}
+
+.home-skel-p-b {
+  width: 64%;
+  height: 16px;
+}
+
+.home-skel-highlights {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.home-skel-highlight {
+  width: 85%;
+  height: 16px;
+}
+
+.home-skel-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.home-skel-steps-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+
+.home-skel-section-title {
+  width: 210px;
+  height: 22px;
+  border-radius: 6px;
+}
+
+.home-skel-section-sub {
+  width: 260px;
+  height: 14px;
+}
+
+.home-skel-step-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 20px;
+}
+
+.home-skel-step-badge {
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.home-skel-step-title {
+  width: 68%;
+  height: 18px;
+}
+
+.home-skel-step-line {
+  width: 100%;
+  height: 13px;
+}
+
+.home-skel-step-line-short {
+  width: 74%;
+  height: 13px;
+}
+
+.home-skel-preview {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 20px;
+  align-items: center;
+}
+
+@media (min-width: 780px) {
+  .home-skel-preview {
+    grid-template-columns: 1.1fr 0.9fr;
+  }
+}
+
+.home-skel-preview-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.home-skel-preview-btn {
+  width: 196px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+  margin-top: 4px;
+}
+
+.home-skel-preview-board {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+}
+
+.home-skel-board-row {
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+}

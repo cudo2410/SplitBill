@@ -303,3 +303,139 @@
   align-items: center;
   gap: 8px;
 }
+
+/* ===== Trips Auth & Card Skeletons ===== */
+.trips-skeleton-shell {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.trips-skel-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trips-skel-head-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.trips-skel-heading {
+  width: min(260px, 70vw);
+  height: 28px;
+  border-radius: 8px;
+}
+
+.trips-skel-subtitle {
+  width: min(190px, 55vw);
+  height: 14px;
+  border-radius: 6px;
+}
+
+.trips-skel-create-btn {
+  width: 136px;
+  height: 40px;
+  border-radius: var(--radius-sm);
+}
+
+.trips-skel-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.trips-skel-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.trips-skel-pill {
+  width: 92px;
+  height: 36px;
+  border-radius: 999px;
+}
+
+.trips-skel-search {
+  flex: 1 1 240px;
+  max-width: 340px;
+  height: 38px;
+  border-radius: var(--radius-sm);
+}
+
+@media (max-width: 600px) {
+  .trips-skel-search {
+    max-width: none;
+    width: 100%;
+  }
+}
+
+.trip-skeleton-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 18px 20px;
+  box-shadow: var(--shadow-xs);
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.trip-skel-title {
+  flex: 1;
+  max-width: 220px;
+  height: 20px;
+  border-radius: 6px;
+}
+
+.trip-skel-code {
+  width: 68px;
+  height: 24px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+
+.trip-skel-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.trip-skel-badge {
+  width: 78px;
+  height: 22px;
+  border-radius: 999px;
+}
+
+.trip-skel-stat-label {
+  width: 58%;
+  height: 11px;
+  border-radius: 4px;
+}
+
+.trip-skel-stat-val {
+  width: 82%;
+  height: 16px;
+  border-radius: 5px;
+  margin-top: 2px;
+}
+
+.trip-skel-time {
+  width: 132px;
+  height: 13px;
+  border-radius: 5px;
+}
+
+.trip-skel-btn {
+  width: 72px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+}

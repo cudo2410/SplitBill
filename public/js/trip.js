@@ -3,7 +3,13 @@ import { initThemeToggle } from './theme.js';
 import { enhanceDialog, openModal, closeModal } from './dialog.js';
 import { renderUserMenu } from './user-menu.js';
 import { VIETNAM_BANKS, buildVietQrUrl, findBankByBin } from './banks.js';
-import { calculateTripSummary, calculateItemTotal, formatVnd, toNumber } from './calculator.js';
+import {
+  calculateTripSummary,
+  calculateItemTotal,
+  formatVnd,
+  toNumber,
+} from './calculator.js';
+import { compressReceiptImage } from './image-compress.js';
 
 const AUTO_SAVE_DELAY_MS = 1200;
 const SPLIT_STORAGE_KEY = 'splitbill_trip_split_pct';
@@ -13,16 +19,56 @@ const MIN_SPLIT_PCT = 38;
 const MAX_SPLIT_PCT = 76;
 
 const VN_SURNAMES = new Set([
-  'nguyen', 'tran', 'le', 'pham', 'hoang', 'huynh', 'phan', 'vu', 'vo',
-  'dang', 'bui', 'do', 'ho', 'ngo', 'duong', 'ly', 'dao', 'doan', 'vuong',
-  'trinh', 'dinh', 'lam', 'phung', 'mai', 'to', 'ta', 'truong', 'cao', 'luu',
-  'chu', 'quach', 'trieu', 'ha', 'thai', 'tong', 'khong', 'la', 'kieu',
+  'nguyen',
+  'tran',
+  'le',
+  'pham',
+  'hoang',
+  'huynh',
+  'phan',
+  'vu',
+  'vo',
+  'dang',
+  'bui',
+  'do',
+  'ho',
+  'ngo',
+  'duong',
+  'ly',
+  'dao',
+  'doan',
+  'vuong',
+  'trinh',
+  'dinh',
+  'lam',
+  'phung',
+  'mai',
+  'to',
+  'ta',
+  'truong',
+  'cao',
+  'luu',
+  'chu',
+  'quach',
+  'trieu',
+  'ha',
+  'thai',
+  'tong',
+  'khong',
+  'la',
+  'kieu',
 ]);
 
+const topbarEl = document.querySelector('header.topbar');
 const tripTitle = document.getElementById('trip-title');
+const editTripTitleBtn = document.getElementById('edit-trip-title-btn');
+const editTripTitleForm = document.getElementById('edit-trip-title-form');
+const editTripTitleInput = document.getElementById('edit-trip-title-input');
+const saveTripTitleBtn = document.getElementById('save-trip-title-btn');
+const cancelTripTitleBtn = document.getElementById('cancel-trip-title-btn');
+const tripTitleWrap = editTripTitleBtn?.closest('.trip-title-wrap') || null;
 const tripCodePill = document.getElementById('trip-code-pill');
 const roleBadge = document.getElementById('role-badge');
-const shareBadge = document.getElementById('share-badge');
 const openShareBtn = document.getElementById('open-share-btn');
 const themeToggleBtn = document.getElementById('theme-toggle');
 const headerAuth = document.getElementById('header-auth');
@@ -41,7 +87,8 @@ const splitResizer = document.getElementById('split-resizer');
 const saveStatusBadge = document.getElementById('save-status-badge');
 const retrySaveBtn = document.getElementById('retry-save-btn');
 const expenseSearchInput = document.getElementById('expense-search-input');
-const memberFilterSelect = document.getElementById('member-filter-select');
+const payerFilterSelect = document.getElementById('payer-filter-select');
+const consumerFilterSelect = document.getElementById('consumer-filter-select');
 const filterSummary = document.getElementById('filter-summary');
 const filterSummaryText = document.getElementById('filter-summary-text');
 const clearFilterBtn = document.getElementById('clear-filter-btn');
@@ -73,9 +120,10 @@ const shareCodeValue = document.getElementById('share-code-value');
 const shareLinkValue = document.getElementById('share-link-value');
 const copyShareCodeBtn = document.getElementById('copy-share-code-btn');
 const copyShareLinkBtn = document.getElementById('copy-share-link-btn');
-const regenCodeBtn = document.getElementById('regen-code-btn');
 
-const memberBankDialog = enhanceDialog(document.getElementById('member-bank-dialog'));
+const memberBankDialog = enhanceDialog(
+  document.getElementById('member-bank-dialog'),
+);
 const memberBankForm = document.getElementById('member-bank-form');
 const memberBankName = document.getElementById('member-bank-name');
 const memberBankBin = document.getElementById('member-bank-bin');
@@ -83,7 +131,9 @@ const memberBankAccount = document.getElementById('member-bank-account');
 const memberBankOwner = document.getElementById('member-bank-owner');
 const memberBankSubmit = document.getElementById('member-bank-submit');
 
-const breakdownDialog = enhanceDialog(document.getElementById('member-breakdown-dialog'));
+const breakdownDialog = enhanceDialog(
+  document.getElementById('member-breakdown-dialog'),
+);
 const breakdownDialogTitle = document.getElementById('breakdown-dialog-title');
 const detailOwnerBadge = document.getElementById('detail-owner-badge');
 const breakdownList = document.getElementById('breakdown-list');
@@ -98,10 +148,56 @@ const qrTransferPlate = document.getElementById('qr-transfer-plate');
 const qrTransferImg = document.getElementById('qr-transfer-img');
 const qrBankLabel = document.getElementById('qr-bank-label');
 const qrAccountLabel = document.getElementById('qr-account-label');
+const qrOwnerRow = document.getElementById('qr-owner-row');
+const qrOwnerLabel = document.getElementById('qr-owner-label');
 const qrAmountLabel = document.getElementById('qr-amount-label');
 const copyQrAccountBtn = document.getElementById('copy-qr-account-btn');
 const copyQrAmountBtn = document.getElementById('copy-qr-amount-btn');
 const markTransferDoneBtn = document.getElementById('mark-transfer-done-btn');
+
+const openReceiptScanBtn = document.getElementById('open-receipt-scan-btn');
+const receiptScanDialog = enhanceDialog(
+  document.getElementById('receipt-scan-dialog'),
+);
+const receiptMinimizeBtn = document.getElementById('receipt-minimize-btn');
+const receiptCancelBtn = document.getElementById('receipt-cancel-btn');
+const receiptMiniWidget = document.getElementById('receipt-mini-widget');
+const receiptMiniRing = document.getElementById('receipt-mini-ring');
+const receiptMiniPercent = document.getElementById('receipt-mini-percent');
+const receiptMiniTitle = document.getElementById('receipt-mini-title');
+const receiptMiniSub = document.getElementById('receipt-mini-sub');
+const receiptFileInput = document.getElementById('receipt-file-input');
+const receiptDropzone = document.getElementById('receipt-dropzone');
+const receiptReviewGrid = document.getElementById('receipt-review-grid');
+const receiptPreviewImg = document.getElementById('receipt-preview-img');
+const receiptPickAnotherBtn = document.getElementById(
+  'receipt-pick-another-btn',
+);
+const receiptScanningState = document.getElementById('receipt-scanning-state');
+const receiptScanningText = document.getElementById('receipt-scanning-text');
+const receiptScanError = document.getElementById('receipt-scan-error');
+const receiptResultsPane = document.getElementById('receipt-results-pane');
+const scanStoreInput = document.getElementById('scan-store-input');
+const scanPayerSelect = document.getElementById('scan-payer-select');
+const scanPrintedTotal = document.getElementById('scan-printed-total');
+const scanComputedTotal = document.getElementById('scan-computed-total');
+const scanMismatchBanner = document.getElementById('scan-mismatch-banner');
+const scanMismatchText = document.getElementById('scan-mismatch-text');
+const rescanProBtn = document.getElementById('rescan-pro-btn');
+const scanItemsTbody = document.getElementById('scan-items-tbody');
+const scanAddRowBtn = document.getElementById('scan-add-row-btn');
+const scanApplyBtn = document.getElementById('scan-apply-btn');
+
+const receiptViewerDialog = enhanceDialog(
+  document.getElementById('receipt-viewer-dialog'),
+);
+const receiptViewerTitle = document.getElementById('receipt-viewer-title');
+const receiptViewerFrame = document.getElementById('receipt-viewer-frame');
+const receiptViewerImg = document.getElementById('receipt-viewer-img');
+const receiptViewerLink = document.getElementById('receipt-viewer-link');
+const viewerZoomOutBtn = document.getElementById('viewer-zoom-out');
+const viewerZoomResetBtn = document.getElementById('viewer-zoom-reset');
+const viewerZoomInBtn = document.getElementById('viewer-zoom-in');
 
 const toastEl = document.getElementById('toast');
 
@@ -111,7 +207,8 @@ let currentTrip = null;
 let currentSummary = null;
 let tableRows = [];
 let memberDisplayNames = new Map();
-let activeFilterMemberId = '';
+let activePayerFilterId = '';
+let activeConsumerFilterId = '';
 let activeSearchQuery = '';
 
 let autoSaveTimer = null;
@@ -126,6 +223,8 @@ let editingMemberBankId = null;
 let activeDetailMember = null;
 let activeTransfer = null;
 let activeQrPayload = { account: '', amount: '' };
+let permSyncTimer = null;
+let lastConfirmedPerm = null;
 
 initThemeToggle(themeToggleBtn);
 
@@ -135,10 +234,37 @@ function makeId(prefix) {
 
 function showToast(message, type = 'ok') {
   toastEl.textContent = message;
-  toastEl.className = `toast show ${type}`;
+  toastEl.className = `toast ${type}`;
+  try {
+    if (
+      typeof toastEl.showPopover === 'function' &&
+      !toastEl.matches(':popover-open')
+    ) {
+      toastEl.showPopover();
+    }
+  } catch {
+    // Fallback for browsers without Popover API
+  }
+  requestAnimationFrame(() => {
+    toastEl.className = `toast show ${type}`;
+  });
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toastEl.className = 'toast';
+    setTimeout(() => {
+      if (!toastEl.classList.contains('show')) {
+        try {
+          if (
+            typeof toastEl.hidePopover === 'function' &&
+            toastEl.matches(':popover-open')
+          ) {
+            toastEl.hidePopover();
+          }
+        } catch {
+          // Ignore
+        }
+      }
+    }, 220);
   }, 2800);
 }
 
@@ -181,7 +307,8 @@ function normalizeSearch(str) {
 
 // ===== Thousand-Separator Number Formatting (1.000 / -1.800) =====
 function formatNumberDots(value) {
-  if (value === undefined || value === null || value === '' || value === 0) return '';
+  if (value === undefined || value === null || value === '' || value === 0)
+    return '';
   const num = Number(value);
   if (!Number.isFinite(num) || num === 0) return '';
   const isNegative = num < 0;
@@ -203,7 +330,8 @@ function formatRawNumericInput(rawStr) {
 
   const commaIdx = unsigned.indexOf(',');
   let intDigits = commaIdx >= 0 ? unsigned.slice(0, commaIdx) : unsigned;
-  const decDigits = commaIdx >= 0 ? unsigned.slice(commaIdx + 1).replace(/,/g, '') : '';
+  const decDigits =
+    commaIdx >= 0 ? unsigned.slice(commaIdx + 1).replace(/,/g, '') : '';
 
   intDigits = intDigits.replace(/^0+(?=\d)/, '');
   if (!intDigits) intDigits = '0';
@@ -247,8 +375,11 @@ function findCaretForMeaningfulCount(formatted, targetCount) {
 
 // ===== Smart Vietnamese Short Name Resolver =====
 function parseMemberNameParts(fullName) {
-  const clean = String(fullName || '').replace(/\s+/g, ' ').trim();
-  if (!clean) return { full: 'Thành viên', base: 'Thành viên', disambig: 'Thành viên' };
+  const clean = String(fullName || '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean)
+    return { full: 'Thành viên', base: 'Thành viên', disambig: 'Thành viên' };
 
   const parts = clean.split(' ');
   if (parts.length === 1) {
@@ -268,7 +399,8 @@ function parseMemberNameParts(fullName) {
   // Reversed Google OAuth order: Given Surname Middle (e.g. "Cường Đỗ Đức")
   if (VN_SURNAMES.has(secondNorm)) {
     const base = parts[0];
-    const disambig = parts.length >= 3 ? `${parts[parts.length - 1]} ${base}` : clean;
+    const disambig =
+      parts.length >= 3 ? `${parts[parts.length - 1]} ${base}` : clean;
     return { full: clean, base, disambig };
   }
 
@@ -314,6 +446,111 @@ function getMemberShortName(memberId) {
   return member ? parseMemberNameParts(member.name).base : 'Chưa rõ';
 }
 
+// ===== Undo / Redo History & Textarea Auto-Resize =====
+const MAX_UNDO_STEPS = 50;
+let undoStack = [];
+let redoStack = [];
+
+function cloneTableRows(rows) {
+  return (Array.isArray(rows) ? rows : []).map((row) => {
+    if (row.type === 'item') {
+      const cloned = {
+        ...row,
+        consumers: Array.isArray(row.consumers) ? [...row.consumers] : [],
+      };
+      if (row.weights && typeof row.weights === 'object') {
+        cloned.weights = { ...row.weights };
+      }
+      return cloned;
+    }
+    return { ...row };
+  });
+}
+
+function pushUndoSnapshot(snapshot = null) {
+  if (!canUserEdit()) return;
+  const entry = snapshot || cloneTableRows(tableRows);
+  undoStack.push(entry);
+  if (undoStack.length > MAX_UNDO_STEPS) {
+    undoStack.shift();
+  }
+  redoStack = [];
+}
+
+function attachInputUndoTracker(inputEl) {
+  let focusSnapshot = null;
+  let pushedForFocus = false;
+  inputEl.addEventListener('focus', () => {
+    focusSnapshot = cloneTableRows(tableRows);
+    pushedForFocus = false;
+  });
+  inputEl.addEventListener('input', () => {
+    if (!pushedForFocus && focusSnapshot) {
+      pushUndoSnapshot(focusSnapshot);
+      pushedForFocus = true;
+    }
+  });
+  inputEl.addEventListener('blur', () => {
+    focusSnapshot = null;
+    pushedForFocus = false;
+  });
+}
+
+function performUndo() {
+  if (!canUserEdit() || undoStack.length === 0) return;
+  redoStack.push(cloneTableRows(tableRows));
+  tableRows = undoStack.pop();
+  closeConsumerPopover();
+  renderExpenseTable();
+  recomputeLiveSummary();
+  scheduleAutoSave();
+  showToast('Đã hoàn tác');
+}
+
+function performRedo() {
+  if (!canUserEdit() || redoStack.length === 0) return;
+  undoStack.push(cloneTableRows(tableRows));
+  tableRows = redoStack.pop();
+  closeConsumerPopover();
+  renderExpenseTable();
+  recomputeLiveSummary();
+  scheduleAutoSave();
+  showToast('Đã làm lại.');
+}
+
+function autoResizeTextarea(el) {
+  if (!el) return;
+  el.style.height = 'auto';
+  el.style.height = `${Math.max(34, el.scrollHeight)}px`;
+}
+
+function resizeAllItemTextareas() {
+  expenseTbody.querySelectorAll('textarea.cell-textarea').forEach((el) => {
+    autoResizeTextarea(el);
+  });
+}
+
+document.addEventListener('keydown', (event) => {
+  if (!canUserEdit()) return;
+  if (document.querySelector('dialog[open]')) return;
+  const activeEl = document.activeElement;
+  if (activeEl === expenseSearchInput || activeEl === newMemberInput) return;
+
+  const isMod = event.ctrlKey || event.metaKey;
+  if (!isMod || event.altKey) return;
+
+  const key = String(event.key || '').toLowerCase();
+  if (key === 'z' && !event.shiftKey) {
+    if (undoStack.length === 0) return;
+    event.preventDefault();
+    performUndo();
+  } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+    if (redoStack.length === 0) return;
+    event.preventDefault();
+    performRedo();
+  }
+});
+
 // ===== Split Pane Resizer =====
 function applySplitPct(pct) {
   const clamped = Math.max(MIN_SPLIT_PCT, Math.min(MAX_SPLIT_PCT, pct));
@@ -323,9 +560,12 @@ function applySplitPct(pct) {
 
 function initSplitResizer() {
   const savedRaw = Number(localStorage.getItem(SPLIT_STORAGE_KEY));
-  const initialPct = Number.isFinite(savedRaw) && savedRaw >= MIN_SPLIT_PCT && savedRaw <= MAX_SPLIT_PCT
-    ? savedRaw
-    : DEFAULT_SPLIT_PCT;
+  const initialPct =
+    Number.isFinite(savedRaw) &&
+    savedRaw >= MIN_SPLIT_PCT &&
+    savedRaw <= MAX_SPLIT_PCT
+      ? savedRaw
+      : DEFAULT_SPLIT_PCT;
   applySplitPct(initialPct);
 
   let activePointerId = null;
@@ -343,13 +583,18 @@ function initSplitResizer() {
     if (rect.width <= 0) return;
     const pct = ((event.clientX - rect.left) / rect.width) * 100;
     const clamped = applySplitPct(pct);
-    localStorage.setItem(SPLIT_STORAGE_KEY, String(Math.round(clamped * 10) / 10));
+    localStorage.setItem(
+      SPLIT_STORAGE_KEY,
+      String(Math.round(clamped * 10) / 10),
+    );
+    resizeAllItemTextareas();
   });
 
   const endDrag = (event) => {
     if (activePointerId !== event.pointerId) return;
     activePointerId = null;
     document.body.classList.remove('is-resizing');
+    resizeAllItemTextareas();
   };
 
   splitResizer.addEventListener('pointerup', endDrag);
@@ -358,14 +603,17 @@ function initSplitResizer() {
   splitResizer.addEventListener('dblclick', () => {
     const resetPct = applySplitPct(DEFAULT_SPLIT_PCT);
     localStorage.setItem(SPLIT_STORAGE_KEY, String(resetPct));
+    resizeAllItemTextareas();
   });
 
   splitResizer.addEventListener('keydown', (event) => {
     if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
     event.preventDefault();
-    const current = Number(localStorage.getItem(SPLIT_STORAGE_KEY)) || DEFAULT_SPLIT_PCT;
+    const current =
+      Number(localStorage.getItem(SPLIT_STORAGE_KEY)) || DEFAULT_SPLIT_PCT;
     const next = applySplitPct(current + (event.key === 'ArrowRight' ? 2 : -2));
     localStorage.setItem(SPLIT_STORAGE_KEY, String(Math.round(next * 10) / 10));
+    resizeAllItemTextareas();
   });
 }
 
@@ -390,7 +638,9 @@ document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
 });
 
 function renderHeader(account) {
-  const returnTo = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+  const returnTo = encodeURIComponent(
+    `${window.location.pathname}${window.location.search}`,
+  );
   renderUserMenu(headerAuth, account, {
     onProfile: () => {
       window.location.href = '/?open=profile';
@@ -409,6 +659,7 @@ function renderHeader(account) {
     loginHref: `/login.html?returnTo=${returnTo}`,
     registerHref: `/register.html?returnTo=${returnTo}`,
   });
+  topbarEl?.classList.remove('is-loading');
 }
 
 function showError(msg) {
@@ -419,7 +670,9 @@ function showError(msg) {
 }
 
 function getMembers() {
-  return Array.isArray(currentTrip?.data?.members) ? currentTrip.data.members : [];
+  return Array.isArray(currentTrip?.data?.members)
+    ? currentTrip.data.members
+    : [];
 }
 
 function getMemberById(memberId) {
@@ -516,7 +769,7 @@ async function flushAutoSave({ silent = false } = {}) {
   try {
     const res = await apiPut(
       `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/data`,
-      payload
+      payload,
     );
     if (res?.trip?.updated_at) {
       currentTrip.updated_at = res.trip.updated_at;
@@ -557,7 +810,7 @@ async function persistImmediate(nextData, successMessage) {
   try {
     const res = await apiPut(
       `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/data`,
-      nextData
+      nextData,
     );
     currentTrip = res.trip;
     tableRows = billsToTableRows(currentTrip?.data?.bills);
@@ -600,11 +853,19 @@ function billsToTableRows(bills) {
         id: item.id || makeId('item'),
         name: String(item.name || ''),
         unit_price: toNumber(item.unit_price, 0),
-        quantity: item.quantity === undefined || item.quantity === null || item.quantity === '' ? 1 : toNumber(item.quantity, 1),
+        quantity:
+          item.quantity === undefined ||
+          item.quantity === null ||
+          item.quantity === ''
+            ? 1
+            : toNumber(item.quantity, 1),
         discount: toNumber(item.discount, 0),
         note: String(item.note || ''),
         consumers: Array.isArray(item.consumers) ? [...item.consumers] : [],
-        weights: item.weights && typeof item.weights === 'object' ? { ...item.weights } : undefined,
+        weights:
+          item.weights && typeof item.weights === 'object'
+            ? { ...item.weights }
+            : undefined,
       });
     });
 
@@ -619,6 +880,7 @@ function billsToTableRows(bills) {
         extra_discount: toNumber(bill.extra_discount, 0),
         extra_fee: toNumber(bill.extra_fee, 0),
         note: String(bill.note || ''),
+        receipt_file_id: String(bill.receipt_file_id || ''),
       });
     }
   });
@@ -646,7 +908,7 @@ function tableRowsToBills(rows) {
       }
       pendingItems.push(itemObj);
     } else if (row.type === 'payer') {
-      bills.push({
+      const billObj = {
         id: row.id,
         payer_id: String(row.payer_id || '').trim(),
         store_name: String(row.store_name || ''),
@@ -655,7 +917,11 @@ function tableRowsToBills(rows) {
         extra_fee: toNumber(row.extra_fee, 0),
         note: String(row.note || ''),
         items: pendingItems,
-      });
+      };
+      if (row.receipt_file_id) {
+        billObj.receipt_file_id = String(row.receipt_file_id);
+      }
+      bills.push(billObj);
       pendingItems = [];
     }
   }
@@ -687,7 +953,10 @@ function computeClusterStats() {
       clusterCount += 1;
     } else if (row.type === 'payer') {
       stats.set(row.id, {
-        subtotal: clusterSum + toNumber(row.extra_discount, 0) + Math.max(0, toNumber(row.extra_fee, 0)),
+        subtotal:
+          clusterSum +
+          toNumber(row.extra_discount, 0) +
+          Math.max(0, toNumber(row.extra_fee, 0)),
         itemsSubtotal: clusterSum,
         itemCount: clusterCount,
       });
@@ -700,18 +969,16 @@ function computeClusterStats() {
 }
 
 function renderStatsMetaBar() {
-  const payerRowCount = tableRows.filter((r) => r.type === 'payer').length;
   statsMetaBar.replaceChildren();
-
-  const metaText = document.createElement('span');
-  metaText.textContent = `${payerRowCount} cụm thanh toán - ${currentSummary.totalItems} mặt hàng`;
-  statsMetaBar.appendChild(metaText);
 
   if (currentSummary.unassignedItemsCount > 0) {
     const warnBadge = document.createElement('span');
     warnBadge.className = 'badge warn';
     warnBadge.textContent = `${currentSummary.unassignedItemsCount} chưa chọn người ăn`;
     statsMetaBar.appendChild(warnBadge);
+    statsMetaBar.classList.remove('hidden');
+  } else {
+    statsMetaBar.classList.add('hidden');
   }
 }
 
@@ -728,9 +995,13 @@ function recomputeLiveSummary() {
 function updatePayerSubtotalsInDom() {
   const clusterStats = computeClusterStats();
   clusterStats.forEach((info, payerRowId) => {
-    const subtotalEl = expenseTbody.querySelector(`[data-payer-subtotal="${payerRowId}"]`);
+    const subtotalEl = expenseTbody.querySelector(
+      `[data-payer-subtotal="${payerRowId}"]`,
+    );
     if (subtotalEl) subtotalEl.textContent = formatVnd(info.subtotal);
-    const countEl = expenseTbody.querySelector(`[data-payer-count="${payerRowId}"]`);
+    const countEl = expenseTbody.querySelector(
+      `[data-payer-count="${payerRowId}"]`,
+    );
     if (countEl) countEl.textContent = `${info.itemCount} dòng`;
   });
 }
@@ -742,13 +1013,17 @@ function formatConsumerSummaryLabel(item) {
   if (members.length > 0 && validConsumers.length === members.length) {
     return `Tất cả (${members.length})`;
   }
-  const names = validConsumers.map((id) => getMemberShortName(id)).filter(Boolean);
+  const names = validConsumers
+    .map((id) => getMemberShortName(id))
+    .filter(Boolean);
   if (names.length <= 2) return names.join(', ');
   return `${names[0]}, ${names[1]} +${names.length - 2}`;
 }
 
 function updateRowConsumerButtonInDom(item) {
-  const btn = expenseTbody.querySelector(`[data-consumer-trigger="${item.id}"]`);
+  const btn = expenseTbody.querySelector(
+    `[data-consumer-trigger="${item.id}"]`,
+  );
   if (!btn) return;
   const labelSpan = btn.querySelector('.consumer-trigger-label');
   const validConsumers = getValidConsumers(item);
@@ -758,16 +1033,31 @@ function updateRowConsumerButtonInDom(item) {
   const tr = btn.closest('tr');
   if (tr) {
     const itemTotal = calculateItemTotal(item);
-    tr.classList.toggle('row-unassigned', validConsumers.length === 0 && itemTotal !== 0);
+    tr.classList.toggle(
+      'row-unassigned',
+      validConsumers.length === 0 && itemTotal !== 0,
+    );
   }
 }
 
-// ===== Search + Member Dropdown Filter =====
-function isItemVisibleByFilter(row) {
-  if (activeFilterMemberId && !getValidConsumers(row).includes(activeFilterMemberId)) {
+// ===== Search + Payer & Consumer Dropdown Filters =====
+function hasActiveExpenseFilter() {
+  return Boolean(
+    activePayerFilterId || activeConsumerFilterId || activeSearchQuery.trim(),
+  );
+}
+
+function isItemVisibleByFilter(row, ownerPayerId) {
+  if (activePayerFilterId && ownerPayerId !== activePayerFilterId) {
     return false;
   }
-  if (activeSearchQuery) {
+  if (
+    activeConsumerFilterId &&
+    !getValidConsumers(row).includes(activeConsumerFilterId)
+  ) {
+    return false;
+  }
+  if (activeSearchQuery.trim()) {
     const q = normalizeSearch(activeSearchQuery);
     const haystack = normalizeSearch(`${row.name || ''} ${row.note || ''}`);
     if (!haystack.includes(q)) return false;
@@ -776,17 +1066,23 @@ function isItemVisibleByFilter(row) {
 }
 
 function updateFilterSummaryBanner() {
-  const hasFilter = Boolean(activeFilterMemberId || activeSearchQuery.trim());
-  if (!hasFilter || !currentSummary) {
+  if (!hasActiveExpenseFilter() || !currentSummary) {
     filterSummary.classList.add('hidden');
     return;
   }
 
   const parts = [];
-  if (activeFilterMemberId) {
-    const summaryMember = currentSummary.members.find((m) => m.id === activeFilterMemberId);
+  if (activePayerFilterId) {
+    parts.push(`Người thanh toán: ${getMemberShortName(activePayerFilterId)}`);
+  }
+  if (activeConsumerFilterId) {
+    const summaryMember = currentSummary.members.find(
+      (m) => m.id === activeConsumerFilterId,
+    );
     if (summaryMember) {
-      parts.push(`Món của ${getMemberShortName(summaryMember.id)} (${formatVnd(summaryMember.consumed)})`);
+      parts.push(
+        `Người dùng: ${getMemberShortName(summaryMember.id)} (${formatVnd(summaryMember.consumed)})`,
+      );
     }
   }
   if (activeSearchQuery.trim()) {
@@ -797,27 +1093,60 @@ function updateFilterSummaryBanner() {
   filterSummary.classList.remove('hidden');
 }
 
-function renderFilterDropdown() {
+function populateMemberFilterSelect(selectEl, placeholderText, selectedId) {
   const members = getMembers();
-  if (activeFilterMemberId && !members.some((m) => m.id === activeFilterMemberId)) {
-    activeFilterMemberId = '';
-  }
-
-  memberFilterSelect.replaceChildren();
+  selectEl.replaceChildren();
   const allOpt = document.createElement('option');
   allOpt.value = '';
-  allOpt.textContent = 'Tất cả thành viên';
-  memberFilterSelect.appendChild(allOpt);
+  allOpt.textContent = placeholderText;
+  selectEl.appendChild(allOpt);
 
   members.forEach((m) => {
     const opt = document.createElement('option');
     opt.value = m.id;
-    opt.textContent = `Món của ${getMemberShortName(m.id)}`;
-    if (m.id === activeFilterMemberId) opt.selected = true;
-    memberFilterSelect.appendChild(opt);
+    opt.textContent = getMemberShortName(m.id);
+    if (m.id === selectedId) opt.selected = true;
+    selectEl.appendChild(opt);
   });
 
-  memberFilterSelect.value = activeFilterMemberId;
+  selectEl.value = selectedId;
+}
+
+function renderFilterDropdown() {
+  const members = getMembers();
+  if (
+    activePayerFilterId &&
+    !members.some((m) => m.id === activePayerFilterId)
+  ) {
+    activePayerFilterId = '';
+  }
+  if (
+    activeConsumerFilterId &&
+    !members.some((m) => m.id === activeConsumerFilterId)
+  ) {
+    activeConsumerFilterId = '';
+  }
+
+  populateMemberFilterSelect(
+    payerFilterSelect,
+    'Người thanh toán: Tất cả',
+    activePayerFilterId,
+  );
+  populateMemberFilterSelect(
+    consumerFilterSelect,
+    'Người dùng: Tất cả',
+    activeConsumerFilterId,
+  );
+  updateFilterSummaryBanner();
+}
+
+function resetExpenseFilters() {
+  activePayerFilterId = '';
+  activeConsumerFilterId = '';
+  activeSearchQuery = '';
+  expenseSearchInput.value = '';
+  payerFilterSelect.value = '';
+  consumerFilterSelect.value = '';
   updateFilterSummaryBanner();
 }
 
@@ -828,20 +1157,23 @@ expenseSearchInput.addEventListener('input', () => {
   renderExpenseTable();
 });
 
-memberFilterSelect.addEventListener('change', () => {
-  activeFilterMemberId = memberFilterSelect.value;
+payerFilterSelect.addEventListener('change', () => {
+  activePayerFilterId = payerFilterSelect.value;
+  closeConsumerPopover();
+  updateFilterSummaryBanner();
+  renderExpenseTable();
+});
+
+consumerFilterSelect.addEventListener('change', () => {
+  activeConsumerFilterId = consumerFilterSelect.value;
   closeConsumerPopover();
   updateFilterSummaryBanner();
   renderExpenseTable();
 });
 
 clearFilterBtn.addEventListener('click', () => {
-  activeFilterMemberId = '';
-  activeSearchQuery = '';
-  expenseSearchInput.value = '';
-  memberFilterSelect.value = '';
+  resetExpenseFilters();
   closeConsumerPopover();
-  updateFilterSummaryBanner();
   renderExpenseTable();
 });
 
@@ -860,7 +1192,10 @@ function positionConsumerPopover(triggerBtn) {
   let top = rect.bottom + 6;
   if (top + popRect.height > window.innerHeight - margin) {
     const flipTop = rect.top - popRect.height - 6;
-    top = flipTop >= margin ? flipTop : Math.max(margin, window.innerHeight - popRect.height - margin);
+    top =
+      flipTop >= margin
+        ? flipTop
+        : Math.max(margin, window.innerHeight - popRect.height - margin);
   }
 
   consumerPopover.style.left = `${Math.round(left)}px`;
@@ -878,7 +1213,8 @@ function renderPopoverMembers(item) {
   if (members.length === 0) {
     const hint = document.createElement('div');
     hint.className = 'popover-empty-hint';
-    hint.textContent = 'Chưa có thành viên nào. Hãy thêm thành viên ở bảng bên phải.';
+    hint.textContent =
+      'Chưa có thành viên nào. Hãy thêm thành viên ở bảng bên phải.';
     popoverMembersList.appendChild(hint);
     return;
   }
@@ -893,6 +1229,7 @@ function renderPopoverMembers(item) {
     checkbox.type = 'checkbox';
     checkbox.checked = selectedSet.has(m.id);
     checkbox.addEventListener('change', () => {
+      pushUndoSnapshot();
       const nextSet = new Set(getValidConsumers(item));
       if (checkbox.checked) nextSet.add(m.id);
       else nextSet.delete(m.id);
@@ -914,7 +1251,10 @@ function renderPopoverMembers(item) {
 
 function openConsumerPopover(itemId, triggerBtn) {
   if (!canUserEdit()) return;
-  if (activePopoverItemId === itemId && !consumerPopover.classList.contains('hidden')) {
+  if (
+    activePopoverItemId === itemId &&
+    !consumerPopover.classList.contains('hidden')
+  ) {
     closeConsumerPopover();
     return;
   }
@@ -940,6 +1280,7 @@ function applyPopoverConsumers(nextConsumers) {
   if (!activePopoverItemId) return;
   const item = findItemRow(activePopoverItemId);
   if (!item) return;
+  pushUndoSnapshot();
   item.consumers = nextConsumers;
   renderPopoverMembers(item);
   updateRowConsumerButtonInDom(item);
@@ -960,14 +1301,17 @@ popoverSelectInvertBtn.addEventListener('click', () => {
   const item = findItemRow(activePopoverItemId);
   if (!item) return;
   const currentSet = new Set(getValidConsumers(item));
-  const inverted = getMembers().filter((m) => !currentSet.has(m.id)).map((m) => m.id);
+  const inverted = getMembers()
+    .filter((m) => !currentSet.has(m.id))
+    .map((m) => m.id);
   applyPopoverConsumers(inverted);
 });
 
 document.addEventListener('pointerdown', (event) => {
   if (consumerPopover.classList.contains('hidden')) return;
   if (consumerPopover.contains(event.target)) return;
-  if (activePopoverTrigger && activePopoverTrigger.contains(event.target)) return;
+  if (activePopoverTrigger && activePopoverTrigger.contains(event.target))
+    return;
   closeConsumerPopover();
 });
 
@@ -983,10 +1327,132 @@ window.addEventListener('resize', () => {
   if (!consumerPopover.classList.contains('hidden') && activePopoverTrigger) {
     positionConsumerPopover(activePopoverTrigger);
   }
+  resizeAllItemTextareas();
 });
 
-// ===== Inline Expense Table Rendering =====
-function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
+// ===== Inline Expense Table Rendering & Drag-and-Drop Reordering =====
+let draggingRowId = null;
+let dropTargetRowId = null;
+let dropPosition = 'before';
+
+function clearDragVisualState() {
+  expenseTbody
+    .querySelectorAll('tr.is-dragging, tr.drop-before, tr.drop-after')
+    .forEach((rowEl) => {
+      rowEl.classList.remove('is-dragging', 'drop-before', 'drop-after');
+    });
+  expenseTbody.querySelectorAll('tr[draggable="true"]').forEach((rowEl) => {
+    rowEl.draggable = false;
+  });
+}
+
+function armRowDrag(tr) {
+  tr.draggable = true;
+}
+
+document.addEventListener('pointerup', () => {
+  if (!draggingRowId) {
+    expenseTbody.querySelectorAll('tr[draggable="true"]').forEach((rowEl) => {
+      rowEl.draggable = false;
+    });
+  }
+});
+
+expenseTbody.addEventListener('dragstart', (event) => {
+  const tr = event.target.closest('tr[data-row-id]');
+  if (!tr || !tr.draggable || !canUserEdit() || hasActiveExpenseFilter()) {
+    event.preventDefault();
+    return;
+  }
+  draggingRowId = tr.dataset.rowId;
+  dropTargetRowId = null;
+  tr.classList.add('is-dragging');
+  closeConsumerPopover();
+  if (event.dataTransfer) {
+    event.dataTransfer.effectAllowed = 'move';
+    event.dataTransfer.setData('text/plain', draggingRowId);
+  }
+});
+
+expenseTbody.addEventListener('dragover', (event) => {
+  if (!draggingRowId || !canUserEdit() || hasActiveExpenseFilter()) return;
+  const targetTr = event.target.closest('tr[data-row-id]');
+  if (!targetTr) return;
+  const targetId = targetTr.dataset.rowId;
+  if (!targetId || targetId === draggingRowId) return;
+
+  event.preventDefault();
+  if (event.dataTransfer) {
+    event.dataTransfer.dropEffect = 'move';
+  }
+
+  const rect = targetTr.getBoundingClientRect();
+  const nextPos =
+    event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+
+  if (dropTargetRowId !== targetId || dropPosition !== nextPos) {
+    expenseTbody
+      .querySelectorAll('tr.drop-before, tr.drop-after')
+      .forEach((rowEl) => {
+        rowEl.classList.remove('drop-before', 'drop-after');
+      });
+    dropTargetRowId = targetId;
+    dropPosition = nextPos;
+    targetTr.classList.add(nextPos === 'before' ? 'drop-before' : 'drop-after');
+  }
+});
+
+expenseTbody.addEventListener('dragleave', (event) => {
+  if (!draggingRowId) return;
+  const targetTr = event.target.closest('tr[data-row-id]');
+  if (targetTr && !targetTr.contains(event.relatedTarget)) {
+    targetTr.classList.remove('drop-before', 'drop-after');
+  }
+});
+
+expenseTbody.addEventListener('drop', (event) => {
+  if (!draggingRowId || !canUserEdit() || hasActiveExpenseFilter()) return;
+  const targetTr = event.target.closest('tr[data-row-id]');
+  event.preventDefault();
+
+  const sourceId = draggingRowId;
+  const targetId = targetTr?.dataset?.rowId || dropTargetRowId;
+  const pos = dropPosition;
+
+  clearDragVisualState();
+  draggingRowId = null;
+  dropTargetRowId = null;
+
+  if (!sourceId || !targetId || sourceId === targetId) return;
+
+  const fromIdx = tableRows.findIndex((r) => r.id === sourceId);
+  const targetIdxOriginal = tableRows.findIndex((r) => r.id === targetId);
+  if (fromIdx < 0 || targetIdxOriginal < 0) return;
+
+  const [moved] = tableRows.splice(fromIdx, 1);
+  let insertIdx = tableRows.findIndex((r) => r.id === targetId);
+  if (insertIdx < 0) {
+    tableRows.splice(fromIdx, 0, moved);
+    return;
+  }
+  if (pos === 'after') insertIdx += 1;
+  tableRows.splice(fromIdx, 0, moved);
+  pushUndoSnapshot();
+  tableRows.splice(fromIdx, 1);
+  tableRows.splice(insertIdx, 0, moved);
+
+  renderExpenseTable();
+  recomputeLiveSummary();
+  scheduleAutoSave();
+});
+
+expenseTbody.addEventListener('dragend', () => {
+  clearDragVisualState();
+  draggingRowId = null;
+  dropTargetRowId = null;
+});
+
+function buildItemRowElement(row, sttNumber, canEdit, isLastRow, canReorder) {
   const itemTotal = calculateItemTotal(row);
   const validConsumers = getValidConsumers(row);
 
@@ -996,31 +1462,48 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
   if (validConsumers.length === 0 && itemTotal !== 0) {
     tr.classList.add('row-unassigned');
   }
-  if (activeFilterMemberId && validConsumers.includes(activeFilterMemberId)) {
+  if (
+    activeConsumerFilterId &&
+    validConsumers.includes(activeConsumerFilterId)
+  ) {
     tr.classList.add('row-highlighted');
   }
 
-  // STT (centered)
+  // STT (centered, drag handle when reorder is allowed)
   const tdStt = document.createElement('td');
-  tdStt.className = 'col-stt num';
+  tdStt.className = `col-stt num${canReorder ? ' is-draggable' : ''}`;
   tdStt.textContent = String(sttNumber);
+  if (canReorder) {
+    tdStt.title = 'Kéo lên/xuống để đổi vị trí dòng';
+    tdStt.setAttribute('aria-label', `Dòng ${sttNumber} - kéo để đổi vị trí`);
+    tdStt.addEventListener('pointerdown', () => armRowDrag(tr));
+    tdStt.addEventListener('mousedown', () => armRowDrag(tr));
+  }
   tr.appendChild(tdStt);
 
-  // Mặt hàng
+  // Mặt hàng (auto-wrapping textarea)
   const tdName = document.createElement('td');
   tdName.className = 'col-name';
   if (canEdit) {
-    const nameInput = document.createElement('input');
-    nameInput.type = 'text';
-    nameInput.className = 'cell-input';
+    const nameInput = document.createElement('textarea');
+    nameInput.rows = 1;
+    nameInput.className = 'cell-input cell-textarea';
     nameInput.dataset.field = 'name';
     nameInput.value = row.name;
     nameInput.placeholder = 'Tên mặt hàng...';
     nameInput.setAttribute('aria-label', `Mặt hàng dòng ${sttNumber}`);
+    attachInputUndoTracker(nameInput);
     nameInput.addEventListener('input', () => {
       row.name = nameInput.value;
+      autoResizeTextarea(nameInput);
       recomputeLiveSummary();
       scheduleAutoSave();
+    });
+    nameInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' && !event.shiftKey) {
+        event.preventDefault();
+        nameInput.blur();
+      }
     });
     tdName.appendChild(nameInput);
   } else {
@@ -1044,6 +1527,7 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
     priceInput.value = formatNumberDots(row.unit_price);
     priceInput.placeholder = '0';
     priceInput.setAttribute('aria-label', `Đơn giá dòng ${sttNumber}`);
+    attachInputUndoTracker(priceInput);
     priceInput.addEventListener('input', () => {
       const oldValue = priceInput.value;
       const oldCaret = priceInput.selectionStart ?? oldValue.length;
@@ -1052,7 +1536,10 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
 
       if (priceInput.value !== formatted) {
         priceInput.value = formatted;
-        const nextCaret = findCaretForMeaningfulCount(formatted, meaningfulBefore);
+        const nextCaret = findCaretForMeaningfulCount(
+          formatted,
+          meaningfulBefore,
+        );
         try {
           priceInput.setSelectionRange(nextCaret, nextCaret);
         } catch {
@@ -1065,7 +1552,10 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
       const nextTotal = calculateItemTotal(row);
       totalSpan.textContent = formatVnd(nextTotal);
       totalSpan.classList.toggle('is-negative', nextTotal < 0);
-      tr.classList.toggle('row-unassigned', getValidConsumers(row).length === 0 && nextTotal !== 0);
+      tr.classList.toggle(
+        'row-unassigned',
+        getValidConsumers(row).length === 0 && nextTotal !== 0,
+      );
       updatePayerSubtotalsInDom();
       recomputeLiveSummary();
       scheduleAutoSave();
@@ -1092,12 +1582,16 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
     qtyInput.dataset.field = 'quantity';
     qtyInput.value = String(toNumber(row.quantity, 1));
     qtyInput.setAttribute('aria-label', `Số lượng dòng ${sttNumber}`);
+    attachInputUndoTracker(qtyInput);
     qtyInput.addEventListener('input', () => {
       row.quantity = qtyInput.value === '' ? 1 : toNumber(qtyInput.value, 1);
       const nextTotal = calculateItemTotal(row);
       totalSpan.textContent = formatVnd(nextTotal);
       totalSpan.classList.toggle('is-negative', nextTotal < 0);
-      tr.classList.toggle('row-unassigned', getValidConsumers(row).length === 0 && nextTotal !== 0);
+      tr.classList.toggle(
+        'row-unassigned',
+        getValidConsumers(row).length === 0 && nextTotal !== 0,
+      );
       updatePayerSubtotalsInDom();
       recomputeLiveSummary();
       scheduleAutoSave();
@@ -1128,7 +1622,10 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
   triggerBtn.className = `consumer-trigger-btn${validConsumers.length === 0 ? ' is-empty' : ''}`;
   triggerBtn.dataset.consumerTrigger = row.id;
   triggerBtn.disabled = !canEdit;
-  triggerBtn.setAttribute('aria-label', `Chọn người dùng cho dòng ${sttNumber}`);
+  triggerBtn.setAttribute(
+    'aria-label',
+    `Chọn người dùng cho dòng ${sttNumber}`,
+  );
 
   const labelSpan = document.createElement('span');
   labelSpan.className = 'consumer-trigger-label';
@@ -1141,7 +1638,9 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
     caret.setAttribute('aria-hidden', 'true');
     caret.textContent = '▾';
     triggerBtn.appendChild(caret);
-    triggerBtn.addEventListener('click', () => openConsumerPopover(row.id, triggerBtn));
+    triggerBtn.addEventListener('click', () =>
+      openConsumerPopover(row.id, triggerBtn),
+    );
   }
   tdConsumers.appendChild(triggerBtn);
   tr.appendChild(tdConsumers);
@@ -1160,6 +1659,7 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
     noteInput.value = row.note || '';
     noteInput.placeholder = 'Ghi chú...';
     noteInput.setAttribute('aria-label', `Ghi chú dòng ${sttNumber}`);
+    attachInputUndoTracker(noteInput);
     noteInput.addEventListener('input', () => {
       row.note = noteInput.value;
       scheduleAutoSave();
@@ -1194,7 +1694,7 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow) {
   return tr;
 }
 
-function buildPayerRowElement(row, clusterInfo, canEdit) {
+function buildPayerRowElement(row, clusterInfo, canEdit, canReorder) {
   const members = getMembers();
   const tr = document.createElement('tr');
   tr.className = 'expense-payer-row';
@@ -1205,6 +1705,17 @@ function buildPayerRowElement(row, clusterInfo, canEdit) {
   const labelWrap = document.createElement('div');
   labelWrap.className = 'payer-label-wrap';
 
+  if (canReorder) {
+    const dragHandle = document.createElement('span');
+    dragHandle.className = 'payer-drag-handle';
+    dragHandle.title = 'Kéo lên/xuống để đổi vị trí dòng người thanh toán';
+    dragHandle.setAttribute('aria-hidden', 'true');
+    dragHandle.textContent = '⋮⋮';
+    dragHandle.addEventListener('pointerdown', () => armRowDrag(tr));
+    dragHandle.addEventListener('mousedown', () => armRowDrag(tr));
+    labelWrap.appendChild(dragHandle);
+  }
+
   const labelText = document.createElement('span');
   labelText.className = 'payer-label-text';
   labelText.textContent = 'Người thanh toán:';
@@ -1213,7 +1724,10 @@ function buildPayerRowElement(row, clusterInfo, canEdit) {
   if (canEdit) {
     const select = document.createElement('select');
     select.className = 'payer-select';
-    select.setAttribute('aria-label', 'Chọn người thanh toán cho cụm dòng phía trên');
+    select.setAttribute(
+      'aria-label',
+      'Chọn người thanh toán cho cụm dòng phía trên',
+    );
 
     if (members.length === 0) {
       const opt = document.createElement('option');
@@ -1231,6 +1745,7 @@ function buildPayerRowElement(row, clusterInfo, canEdit) {
     }
 
     select.addEventListener('change', () => {
+      pushUndoSnapshot();
       row.payer_id = select.value;
       recomputeLiveSummary();
       scheduleAutoSave();
@@ -1239,7 +1754,9 @@ function buildPayerRowElement(row, clusterInfo, canEdit) {
   } else {
     const nameSpan = document.createElement('span');
     nameSpan.className = 'payer-name-static';
-    nameSpan.textContent = row.payer_id ? getMemberShortName(row.payer_id) : 'Chưa rõ';
+    nameSpan.textContent = row.payer_id
+      ? getMemberShortName(row.payer_id)
+      : 'Chưa rõ';
     labelWrap.appendChild(nameSpan);
   }
 
@@ -1271,6 +1788,15 @@ function buildPayerRowElement(row, clusterInfo, canEdit) {
   hint.textContent = row.store_name ? row.store_name : 'Tổng cụm trên';
   rightWrap.appendChild(hint);
 
+  if (row.receipt_file_id) {
+    const viewReceiptBtn = document.createElement('button');
+    viewReceiptBtn.type = 'button';
+    viewReceiptBtn.className = 'payer-receipt-btn';
+    viewReceiptBtn.textContent = 'Xem hóa đơn';
+    viewReceiptBtn.addEventListener('click', () => openSavedReceiptViewer(row));
+    rightWrap.appendChild(viewReceiptBtn);
+  }
+
   if (canEdit) {
     const delBtn = document.createElement('button');
     delBtn.type = 'button';
@@ -1291,7 +1817,7 @@ function buildPayerRowElement(row, clusterInfo, canEdit) {
 function renderExpenseTable() {
   const canEdit = canUserEdit();
   const clusterStats = computeClusterStats();
-  const hasFilter = Boolean(activeFilterMemberId || activeSearchQuery.trim());
+  const hasFilter = hasActiveExpenseFilter();
   expenseTbody.replaceChildren();
 
   if (tableRows.length === 0) {
@@ -1307,21 +1833,39 @@ function renderExpenseTable() {
     return;
   }
 
+  // Map each item row to the payer_id of the payer row closing its cluster
+  const itemOwnerPayerMap = new Map();
+  let pendingItemIds = [];
+  for (const row of tableRows) {
+    if (row.type === 'item') {
+      pendingItemIds.push(row.id);
+    } else if (row.type === 'payer') {
+      pendingItemIds.forEach((id) =>
+        itemOwnerPayerMap.set(id, row.payer_id || ''),
+      );
+      pendingItemIds = [];
+    }
+  }
+  pendingItemIds.forEach((id) => itemOwnerPayerMap.set(id, ''));
+
   const visibleClusterHasItem = new Map();
   if (hasFilter) {
     let pendingItemsMatch = false;
     for (const row of tableRows) {
       if (row.type === 'item') {
-        if (isItemVisibleByFilter(row)) {
+        if (isItemVisibleByFilter(row, itemOwnerPayerMap.get(row.id) || '')) {
           pendingItemsMatch = true;
         }
       } else if (row.type === 'payer') {
-        visibleClusterHasItem.set(row.id, pendingItemsMatch);
+        const payerMatches =
+          !activePayerFilterId || row.payer_id === activePayerFilterId;
+        visibleClusterHasItem.set(row.id, payerMatches && pendingItemsMatch);
         pendingItemsMatch = false;
       }
     }
   }
 
+  const canReorder = canEdit && !hasFilter;
   const lastRowIndex = tableRows.length - 1;
   let itemStt = 0;
   let renderedCount = 0;
@@ -1329,10 +1873,19 @@ function renderExpenseTable() {
   tableRows.forEach((row, index) => {
     if (row.type === 'item') {
       itemStt += 1;
-      if (hasFilter && !isItemVisibleByFilter(row)) {
+      if (
+        hasFilter &&
+        !isItemVisibleByFilter(row, itemOwnerPayerMap.get(row.id) || '')
+      ) {
         return;
       }
-      const tr = buildItemRowElement(row, itemStt, canEdit, index === lastRowIndex);
+      const tr = buildItemRowElement(
+        row,
+        itemStt,
+        canEdit,
+        index === lastRowIndex,
+        canReorder,
+      );
       expenseTbody.appendChild(tr);
       renderedCount += 1;
     } else if (row.type === 'payer') {
@@ -1340,7 +1893,7 @@ function renderExpenseTable() {
         return;
       }
       const info = clusterStats.get(row.id) || { subtotal: 0, itemCount: 0 };
-      const tr = buildPayerRowElement(row, info, canEdit);
+      const tr = buildPayerRowElement(row, info, canEdit, canReorder);
       expenseTbody.appendChild(tr);
       renderedCount += 1;
     }
@@ -1355,19 +1908,19 @@ function renderExpenseTable() {
     tr.appendChild(td);
     expenseTbody.appendChild(tr);
   }
+
+  requestAnimationFrame(resizeAllItemTextareas);
 }
 
 function addItemRow() {
   if (!canUserEdit()) return;
   closeConsumerPopover();
 
-  if (activeFilterMemberId || activeSearchQuery.trim()) {
-    activeFilterMemberId = '';
-    activeSearchQuery = '';
-    expenseSearchInput.value = '';
-    memberFilterSelect.value = '';
-    updateFilterSummaryBanner();
+  if (hasActiveExpenseFilter()) {
+    resetExpenseFilters();
   }
+
+  pushUndoSnapshot();
 
   const newRow = {
     type: 'item',
@@ -1385,7 +1938,9 @@ function addItemRow() {
   recomputeLiveSummary();
   scheduleAutoSave();
 
-  const newInput = expenseTbody.querySelector(`tr[data-row-id="${newRow.id}"] input[data-field="name"]`);
+  const newInput = expenseTbody.querySelector(
+    `tr[data-row-id="${newRow.id}"] [data-field="name"]`,
+  );
   if (newInput) newInput.focus();
 }
 
@@ -1395,18 +1950,19 @@ function addPayerRow() {
 
   const members = getMembers();
   if (members.length === 0) {
-    showToast('Hãy thêm ít nhất 1 thành viên trước khi thêm người thanh toán.', 'error');
+    showToast(
+      'Hãy thêm ít nhất 1 thành viên trước khi thêm người thanh toán.',
+      'error',
+    );
     newMemberInput.focus();
     return;
   }
 
-  if (activeFilterMemberId || activeSearchQuery.trim()) {
-    activeFilterMemberId = '';
-    activeSearchQuery = '';
-    expenseSearchInput.value = '';
-    memberFilterSelect.value = '';
-    updateFilterSummaryBanner();
+  if (hasActiveExpenseFilter()) {
+    resetExpenseFilters();
   }
+
+  pushUndoSnapshot();
 
   const defaultPayerId = members.find((m) => m.is_owner)?.id || members[0].id;
   const newRow = {
@@ -1425,13 +1981,16 @@ function addPayerRow() {
   recomputeLiveSummary();
   scheduleAutoSave();
 
-  const selectEl = expenseTbody.querySelector(`tr[data-row-id="${newRow.id}"] select.payer-select`);
+  const selectEl = expenseTbody.querySelector(
+    `tr[data-row-id="${newRow.id}"] select.payer-select`,
+  );
   if (selectEl) selectEl.focus();
 }
 
 function deleteRow(rowId) {
   if (!canUserEdit()) return;
   if (activePopoverItemId === rowId) closeConsumerPopover();
+  pushUndoSnapshot();
   tableRows = tableRows.filter((r) => r.id !== rowId);
   renderExpenseTable();
   recomputeLiveSummary();
@@ -1502,12 +2061,14 @@ function renderSettlementTable() {
       settleBtn.addEventListener('click', async () => {
         const shortName = getMemberShortName(m.id);
         const nextMembers = getMembers().map((orig) =>
-          orig.id === m.id ? { ...orig, is_settled: !orig.is_settled } : orig
+          orig.id === m.id ? { ...orig, is_settled: !orig.is_settled } : orig,
         );
         const latestBills = tableRowsToBills(tableRows);
         await persistImmediate(
           { ...currentTrip.data, members: nextMembers, bills: latestBills },
-          !m.is_settled ? `Đã đánh dấu ${shortName} thanh toán.` : `Đã chuyển ${shortName} về chưa thanh toán.`
+          !m.is_settled
+            ? `Đã đánh dấu ${shortName} thanh toán.`
+            : `Đã chuyển ${shortName} về chưa thanh toán.`,
         );
       });
     }
@@ -1537,7 +2098,10 @@ function renderSettlementTable() {
   const totalBalance = totalPaid - totalConsumed;
   const tdTotalBalance = document.createElement('td');
   tdTotalBalance.className = 'num';
-  tdTotalBalance.textContent = Math.abs(totalBalance) <= 0.5 ? '0đ' : formatVnd(totalBalance, { signed: true });
+  tdTotalBalance.textContent =
+    Math.abs(totalBalance) <= 0.5
+      ? '0đ'
+      : formatVnd(totalBalance, { signed: true });
   tfootRow.appendChild(tdTotalBalance);
 
   const tdTotalStatus = document.createElement('td');
@@ -1595,11 +2159,9 @@ function renderTransfers() {
   });
 }
 
-function syncRoleAndShareBadges(roleLabel, roleClass, shareLabel, shareClass) {
+function syncRoleBadge(roleLabel, roleClass) {
   roleBadge.className = roleClass;
   roleBadge.textContent = roleLabel;
-  shareBadge.className = shareClass;
-  shareBadge.textContent = shareLabel;
 }
 
 function renderAll() {
@@ -1613,7 +2175,6 @@ function renderAll() {
   const role = access.role || 'viewer';
   const canEdit = canUserEdit();
   const isOwner = Boolean(access.isOwner);
-  const sharePerm = currentTrip.share_permission === 'edit' ? 'edit' : 'view';
 
   const titleText = currentTrip.title || 'Cuộc vui chưa đặt tên';
   document.title = `${titleText} - SplitBill`;
@@ -1629,13 +2190,17 @@ function renderAll() {
     roleLabel = 'Được sửa';
     roleClass = 'badge info';
   }
-  const shareLabel = sharePerm === 'edit' ? 'Link: Sửa' : 'Link: Xem';
-  const shareClass = `badge ${sharePerm === 'edit' ? 'info' : 'neutral'}`;
-  syncRoleAndShareBadges(roleLabel, roleClass, shareLabel, shareClass);
+  syncRoleBadge(roleLabel, roleClass);
 
   syncTripUpdatedLabel();
 
   openShareBtn.classList.toggle('hidden', !isOwner);
+  editTripTitleBtn.classList.toggle('hidden', !canEdit);
+  if (!canEdit && !editTripTitleForm.classList.contains('hidden')) {
+    editTripTitleForm.classList.add('hidden');
+    tripTitleWrap?.classList.remove('hidden');
+  }
+  openReceiptScanBtn.classList.toggle('hidden', !canEdit);
   readonlyNotice.classList.toggle('hidden', canEdit);
   addMemberForm.classList.toggle('hidden', !canEdit);
   tableActionsBar.classList.toggle('hidden', !canEdit);
@@ -1654,6 +2219,70 @@ function renderAll() {
   tripContent.classList.remove('hidden');
 }
 
+// ===== Inline Edit Trip Title =====
+function openTripTitleEditor() {
+  if (!currentTrip || !canUserEdit()) return;
+  editTripTitleInput.value = currentTrip.title || '';
+  tripTitleWrap?.classList.add('hidden');
+  editTripTitleForm.classList.remove('hidden');
+  editTripTitleInput.focus();
+  editTripTitleInput.select();
+}
+
+function closeTripTitleEditor() {
+  editTripTitleForm.classList.add('hidden');
+  tripTitleWrap?.classList.remove('hidden');
+}
+
+editTripTitleBtn.addEventListener('click', openTripTitleEditor);
+cancelTripTitleBtn.addEventListener('click', closeTripTitleEditor);
+
+editTripTitleInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeTripTitleEditor();
+    editTripTitleBtn.focus();
+  }
+});
+
+editTripTitleForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  if (!currentTrip || !canUserEdit()) return;
+  const nextTitle = editTripTitleInput.value.replace(/\s+/g, ' ').trim();
+  if (!nextTitle) {
+    showToast('Tên cuộc vui không được để trống.', 'error');
+    editTripTitleInput.focus();
+    return;
+  }
+  if (nextTitle === (currentTrip.title || '').trim()) {
+    closeTripTitleEditor();
+    return;
+  }
+
+  saveTripTitleBtn.disabled = true;
+  try {
+    const res = await apiPatch(
+      `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/title`,
+      { title: nextTitle }
+    );
+    currentTrip.title = res?.trip?.title || nextTitle;
+    if (res?.trip?.updated_at) {
+      currentTrip.updated_at = res.trip.updated_at;
+    }
+    const titleText = currentTrip.title || 'Cuộc vui chưa đặt tên';
+    tripTitle.textContent = titleText;
+    document.title = `${titleText} - SplitBill`;
+    syncTripUpdatedLabel();
+    recordRecentViewedTrip(currentTrip, currentSummary);
+    closeTripTitleEditor();
+    showToast('Đã cập nhật tên cuộc vui.');
+  } catch (err) {
+    showToast(err.message || 'Không thể cập nhật tên cuộc vui.', 'error');
+  } finally {
+    saveTripTitleBtn.disabled = false;
+  }
+});
+
 // ===== Share Modal =====
 function syncShareModalUI() {
   if (!currentTrip) return;
@@ -1669,34 +2298,51 @@ openShareBtn.addEventListener('click', () => {
   openModal(shareDialog);
 });
 
-async function handlePermissionChange(nextPerm) {
+function handlePermissionChange(nextPerm) {
   if (!currentTrip || currentTrip.share_permission === nextPerm) return;
-  sharePermViewBtn.disabled = true;
-  sharePermEditBtn.disabled = true;
-  try {
-    const res = await apiPatch(
-      `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/share`,
-      { share_permission: nextPerm }
-    );
-    currentTrip.share_permission = res.share_permission;
-    currentTrip.access = res.access || currentTrip.access;
-    syncShareModalUI();
-    renderAll();
-    showToast(
-      res.share_permission === 'edit'
-        ? 'Đã chuyển mã/link sang chế độ Chỉnh sửa.'
-        : 'Đã chuyển mã/link sang chế độ Chỉ xem.'
-    );
-  } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    sharePermViewBtn.disabled = false;
-    sharePermEditBtn.disabled = false;
+  if (lastConfirmedPerm === null) {
+    lastConfirmedPerm = currentTrip.share_permission;
   }
+
+  currentTrip.share_permission = nextPerm;
+  syncShareModalUI();
+
+  clearTimeout(permSyncTimer);
+  permSyncTimer = setTimeout(async () => {
+    const desired = currentTrip.share_permission;
+    const prev = lastConfirmedPerm;
+    try {
+      const res = await apiPatch(
+        `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/share`,
+        { share_permission: desired },
+      );
+      lastConfirmedPerm = res.share_permission;
+      if (currentTrip.share_permission === desired) {
+        currentTrip.share_permission = res.share_permission;
+        currentTrip.access = res.access || currentTrip.access;
+        syncShareModalUI();
+      }
+      showToast(
+        res.share_permission === 'edit'
+          ? 'Đã chuyển sang chế độ Chỉnh sửa.'
+          : 'Đã chuyển sang chế độ Chỉ xem.',
+      );
+    } catch (err) {
+      if (prev) {
+        currentTrip.share_permission = prev;
+        syncShareModalUI();
+      }
+      showToast(err.message, 'error');
+    }
+  }, 250);
 }
 
-sharePermViewBtn.addEventListener('click', () => handlePermissionChange('view'));
-sharePermEditBtn.addEventListener('click', () => handlePermissionChange('edit'));
+sharePermViewBtn.addEventListener('click', () =>
+  handlePermissionChange('view'),
+);
+sharePermEditBtn.addEventListener('click', () =>
+  handlePermissionChange('edit'),
+);
 
 copyShareCodeBtn.addEventListener('click', async () => {
   try {
@@ -1716,26 +2362,6 @@ copyShareLinkBtn.addEventListener('click', async () => {
   }
 });
 
-regenCodeBtn.addEventListener('click', async () => {
-  if (!currentTrip) return;
-  regenCodeBtn.disabled = true;
-  try {
-    const res = await apiPost(
-      `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/regenerate-code`
-    );
-    currentCode = res.trip_code;
-    currentTrip.trip_code = res.trip_code;
-    window.history.replaceState({}, '', `/trip.html?code=${encodeURIComponent(res.trip_code)}`);
-    syncShareModalUI();
-    renderAll();
-    showToast(`Đã đổi sang mã mới: ${res.trip_code}`);
-  } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    regenCodeBtn.disabled = false;
-  }
-});
-
 // ===== Add Member Form =====
 addMemberForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -1745,7 +2371,10 @@ addMemberForm.addEventListener('submit', async (event) => {
 
   const existingMembers = getMembers();
   const exists = existingMembers.some(
-    (m) => String(m.name || '').trim().toLowerCase() === name.toLowerCase()
+    (m) =>
+      String(m.name || '')
+        .trim()
+        .toLowerCase() === name.toLowerCase(),
   );
   if (exists) {
     showToast('Thành viên này đã có trong danh sách.', 'error');
@@ -1770,7 +2399,7 @@ addMemberForm.addEventListener('submit', async (event) => {
   addMemberBtn.disabled = true;
   const ok = await persistImmediate(
     { ...currentTrip.data, members: nextMembers, bills: latestBills },
-    `Đã thêm "${name}".`
+    `Đã thêm "${name}".`,
   );
   addMemberBtn.disabled = false;
   if (ok) newMemberInput.value = '';
@@ -1796,16 +2425,19 @@ memberBankForm.addEventListener('submit', async (event) => {
           ...m,
           bank_bin: memberBankBin.value,
           bank_account: memberBankAccount.value.replace(/\s+/g, '').trim(),
-          bank_owner: memberBankOwner.value.replace(/\s+/g, ' ').trim().toUpperCase(),
+          bank_owner: memberBankOwner.value
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toUpperCase(),
         }
-      : m
+      : m,
   );
 
   const latestBills = tableRowsToBills(tableRows);
   memberBankSubmit.disabled = true;
   const ok = await persistImmediate(
     { ...currentTrip.data, members: nextMembers, bills: latestBills },
-    'Đã lưu thông tin ngân hàng.'
+    'Đã lưu thông tin ngân hàng.',
   );
   memberBankSubmit.disabled = false;
   if (ok) closeModal(memberBankDialog);
@@ -1879,7 +2511,10 @@ function openBreakdownModal(memberSummary) {
   detailBankInfo.replaceChildren();
   const bank = findBankByBin(memberSummary.bank_bin);
   if (memberSummary.bank_bin && memberSummary.bank_account) {
-    appendBankDetailRow('Ngân hàng', bank ? `${bank.name} (${bank.code})` : memberSummary.bank_bin);
+    appendBankDetailRow(
+      'Ngân hàng',
+      bank ? `${bank.name} (${bank.code})` : memberSummary.bank_bin,
+    );
     appendBankDetailRow('Số tài khoản', memberSummary.bank_account);
     if (memberSummary.bank_owner) {
       appendBankDetailRow('Chủ tài khoản', memberSummary.bank_owner);
@@ -1917,8 +2552,22 @@ function openVietQrModal(transfer) {
   };
 
   qrTransferRoute.textContent = `${fromShort} chuyển cho ${toShort}`;
-  qrBankLabel.textContent = bank ? `${bank.name} (${bank.code})` : 'Chưa cập nhật';
-  qrAccountLabel.textContent = account ? `${account}${owner ? ` - ${owner}` : ''}` : 'Chưa cập nhật';
+  qrBankLabel.textContent = bank
+    ? `${bank.name} (${bank.code})`
+    : 'Chưa cập nhật';
+  qrAccountLabel.textContent = account || 'Chưa cập nhật';
+
+  const ownerAsciiUpper = owner
+    ? removeVietnameseDiacritics(owner).replace(/\s+/g, ' ').trim().toUpperCase()
+    : '';
+  if (ownerAsciiUpper) {
+    qrOwnerLabel.textContent = ownerAsciiUpper;
+    qrOwnerRow.classList.remove('hidden');
+  } else {
+    qrOwnerLabel.textContent = '';
+    qrOwnerRow.classList.add('hidden');
+  }
+
   qrAmountLabel.textContent = formatVnd(transfer.amount);
 
   copyQrAccountBtn.disabled = !account;
@@ -1939,13 +2588,17 @@ function openVietQrModal(transfer) {
     qrTransferImg.removeAttribute('src');
     qrTransferPlate.classList.add('hidden');
     qrTransferMissing.textContent = `${toShort} chưa cập nhật ngân hàng VietQR. ${
-      canUserEdit() ? 'Bấm vào tên người nhận ở bảng Thống kê để bổ sung ngân hàng.' : ''
+      canUserEdit()
+        ? 'Bấm vào tên người nhận ở bảng Thống kê để bổ sung ngân hàng.'
+        : ''
     }`;
     qrTransferMissing.classList.remove('hidden');
   }
 
   const fromMember = getMemberById(transfer.fromId);
-  const showDoneBtn = Boolean(canUserEdit() && fromMember && !fromMember.is_settled);
+  const showDoneBtn = Boolean(
+    canUserEdit() && fromMember && !fromMember.is_settled,
+  );
   markTransferDoneBtn.classList.toggle('hidden', !showDoneBtn);
 
   openModal(vietQrDialog);
@@ -1956,13 +2609,13 @@ markTransferDoneBtn.addEventListener('click', async () => {
   const fromId = activeTransfer.fromId;
   const fromShort = getMemberShortName(fromId);
   const nextMembers = getMembers().map((orig) =>
-    orig.id === fromId ? { ...orig, is_settled: true } : orig
+    orig.id === fromId ? { ...orig, is_settled: true } : orig,
   );
   const latestBills = tableRowsToBills(tableRows);
   markTransferDoneBtn.disabled = true;
   const ok = await persistImmediate(
     { ...currentTrip.data, members: nextMembers, bills: latestBills },
-    `Đã đánh dấu ${fromShort} đã chuyển khoản.`
+    `Đã đánh dấu ${fromShort} đã chuyển khoản.`,
   );
   markTransferDoneBtn.disabled = false;
   if (ok) closeModal(vietQrDialog);
@@ -1978,8 +2631,12 @@ async function copyText(text, label) {
   }
 }
 
-copyQrAccountBtn.addEventListener('click', () => copyText(activeQrPayload.account, 'số tài khoản'));
-copyQrAmountBtn.addEventListener('click', () => copyText(activeQrPayload.amount, 'số tiền'));
+copyQrAccountBtn.addEventListener('click', () =>
+  copyText(activeQrPayload.account, 'số tài khoản'),
+);
+copyQrAmountBtn.addEventListener('click', () =>
+  copyText(activeQrPayload.amount, 'số tiền'),
+);
 
 function recordRecentViewedTrip(trip, summary) {
   if (!trip?.trip_code) return;
@@ -1988,19 +2645,785 @@ function recordRecentViewedTrip(trip, summary) {
     const prev = JSON.parse(raw || '[]');
     const list = Array.isArray(prev) ? prev : [];
     const entry = {
+      trip_id: trip.trip_id || '',
       trip_code: trip.trip_code,
       title: trip.title || trip.trip_code,
       role: trip.access?.role || 'viewer',
       share_permission: trip.share_permission === 'edit' ? 'edit' : 'view',
       total_spent: Math.round(summary?.totalSpent || 0),
-      member_count: Array.isArray(summary?.members) ? summary.members.length : 0,
+      member_count: Array.isArray(summary?.members)
+        ? summary.members.length
+        : 0,
       viewed_at: new Date().toISOString(),
     };
-    const next = [entry, ...list.filter((item) => item?.trip_code !== trip.trip_code)].slice(0, 6);
+    const filtered = list.filter((item) => {
+      if (!item) return false;
+      if (entry.trip_id && item.trip_id === entry.trip_id) return false;
+      if (item.trip_code === entry.trip_code) return false;
+      return true;
+    });
+    const next = [entry, ...filtered].slice(0, 6);
     localStorage.setItem(RECENT_VIEWED_KEY, JSON.stringify(next));
   } catch {
     // Ignore storage errors
   }
+}
+
+// ===== Receipt Scanner, Minimizable Progress Widget & Side-by-Side Review =====
+const MINI_RING_CIRCUMFERENCE = 100.53;
+let scanRequestToken = 0;
+
+let scanState = {
+  previewUrl: '',
+  compressedFile: null,
+  driveFile: null,
+  billDate: '',
+  printedTotal: 0,
+  items: [],
+  confidenceNote: '',
+  model: '',
+  tier: 'default',
+  isBusy: false,
+  status: 'idle',
+  hasActiveSession: false,
+  isMinimized: false,
+  progress: 0,
+  progressTimer: null,
+};
+
+function updateMiniWidgetUI() {
+  const show = scanState.isMinimized && scanState.hasActiveSession;
+  receiptMiniWidget.classList.toggle('hidden', !show);
+  if (!show) return;
+
+  receiptMiniWidget.classList.toggle('is-done', scanState.status === 'done');
+  receiptMiniWidget.classList.toggle('is-error', scanState.status === 'error');
+
+  if (scanState.status === 'done') {
+    receiptMiniRing.style.strokeDashoffset = '0';
+    receiptMiniPercent.textContent = '✓';
+    receiptMiniTitle.textContent = 'Đã quét xong hóa đơn';
+    receiptMiniSub.textContent = 'Bấm để xem và thêm';
+  } else if (scanState.status === 'error') {
+    receiptMiniRing.style.strokeDashoffset = '0';
+    receiptMiniPercent.textContent = '!';
+    receiptMiniTitle.textContent = 'Quét hóa đơn thất bại';
+    receiptMiniSub.textContent = 'Bấm để xem chi tiết';
+  } else {
+    const pct = Math.max(0, Math.min(99, Math.round(scanState.progress)));
+    const offset = MINI_RING_CIRCUMFERENCE * (1 - pct / 100);
+    receiptMiniRing.style.strokeDashoffset = String(offset.toFixed(2));
+    receiptMiniPercent.textContent = `${pct}%`;
+    receiptMiniTitle.textContent =
+      scanState.tier === 'pro'
+        ? 'Đang quét lại hóa đơn...'
+        : 'Đang quét hóa đơn...';
+    receiptMiniSub.textContent = 'Bấm để mở lại';
+  }
+}
+
+function stopScanProgress(finalPct = null) {
+  if (scanState.progressTimer) {
+    clearInterval(scanState.progressTimer);
+    scanState.progressTimer = null;
+  }
+  if (typeof finalPct === 'number') {
+    scanState.progress = finalPct;
+  }
+  updateMiniWidgetUI();
+}
+
+function startScanProgress() {
+  stopScanProgress();
+  scanState.progress = 8;
+  updateMiniWidgetUI();
+  scanState.progressTimer = setInterval(() => {
+    const remaining = 94 - scanState.progress;
+    const step = Math.max(0.8, remaining * 0.14);
+    scanState.progress = Math.min(92, scanState.progress + step);
+    updateMiniWidgetUI();
+  }, 350);
+}
+
+function minimizeReceiptScanDialog() {
+  if (!scanState.hasActiveSession && !scanState.isBusy) {
+    closeModal(receiptScanDialog);
+    return;
+  }
+  scanState.isMinimized = true;
+  updateMiniWidgetUI();
+  closeModal(receiptScanDialog);
+}
+
+function restoreReceiptScanDialog() {
+  scanState.isMinimized = false;
+  updateMiniWidgetUI();
+  openModal(receiptScanDialog);
+}
+
+function revokeScanPreviewUrl() {
+  if (scanState.previewUrl) {
+    URL.revokeObjectURL(scanState.previewUrl);
+    scanState.previewUrl = '';
+  }
+}
+
+function populateScanPayerSelect(selectedId) {
+  scanPayerSelect.replaceChildren();
+  const members = getMembers();
+  if (members.length === 0) {
+    const opt = document.createElement('option');
+    opt.value = '';
+    opt.textContent = 'Chưa có thành viên';
+    scanPayerSelect.appendChild(opt);
+    return;
+  }
+  members.forEach((m) => {
+    const opt = document.createElement('option');
+    opt.value = m.id;
+    opt.textContent = getMemberShortName(m.id);
+    if (m.id === selectedId) opt.selected = true;
+    scanPayerSelect.appendChild(opt);
+  });
+}
+
+function resetReceiptScanDialog() {
+  scanRequestToken += 1;
+  stopScanProgress(0);
+  revokeScanPreviewUrl();
+  scanState = {
+    previewUrl: '',
+    compressedFile: null,
+    driveFile: null,
+    billDate: '',
+    printedTotal: 0,
+    items: [],
+    confidenceNote: '',
+    model: '',
+    tier: 'default',
+    isBusy: false,
+    status: 'idle',
+    hasActiveSession: false,
+    isMinimized: false,
+    progress: 0,
+    progressTimer: null,
+  };
+  receiptFileInput.value = '';
+  receiptPreviewImg.removeAttribute('src');
+  receiptScanError.textContent = '';
+  receiptScanError.classList.add('hidden');
+  receiptScanningState.classList.add('hidden');
+  receiptResultsPane.classList.add('hidden');
+  receiptReviewGrid.classList.add('hidden');
+  receiptDropzone.classList.remove('hidden');
+  scanApplyBtn.disabled = true;
+  rescanProBtn.disabled = false;
+  updateMiniWidgetUI();
+}
+
+function openReceiptScanDialog() {
+  if (!canUserEdit()) return;
+  if (scanState.hasActiveSession) {
+    restoreReceiptScanDialog();
+    return;
+  }
+  resetReceiptScanDialog();
+  const members = getMembers();
+  const defaultPayer =
+    members.find((m) => m.is_owner)?.id || members[0]?.id || '';
+  populateScanPayerSelect(defaultPayer);
+  openModal(receiptScanDialog);
+}
+
+openReceiptScanBtn.addEventListener('click', openReceiptScanDialog);
+receiptMinimizeBtn.addEventListener('click', minimizeReceiptScanDialog);
+receiptMiniWidget.addEventListener('click', restoreReceiptScanDialog);
+receiptCancelBtn.addEventListener('click', () => {
+  resetReceiptScanDialog();
+  closeModal(receiptScanDialog);
+});
+receiptScanDialog.addEventListener('close', () => {
+  if (scanState.isMinimized) {
+    return;
+  }
+  if (scanState.isBusy) {
+    scanState.isMinimized = true;
+    updateMiniWidgetUI();
+    return;
+  }
+  resetReceiptScanDialog();
+});
+
+function buildEditableItemsFromReceipt(receipt) {
+  const result = [];
+  const rawItems = Array.isArray(receipt?.items) ? receipt.items : [];
+
+  rawItems.forEach((it) => {
+    const qty = toNumber(it.quantity, 1) > 0 ? toNumber(it.quantity, 1) : 1;
+    const price = Math.round(toNumber(it.unit_price, 0));
+    result.push({
+      id: makeId('sitem'),
+      name: String(it.name || '').trim(),
+      unit_price: price,
+      quantity: qty,
+      note: String(it.note || '').trim(),
+    });
+    const disc = Math.round(toNumber(it.discount, 0));
+    if (disc !== 0) {
+      result.push({
+        id: makeId('sitem'),
+        name: `Khuyến mãi: ${String(it.name || 'Mặt hàng').trim()}`,
+        unit_price: -Math.abs(disc),
+        quantity: 1,
+        note: 'Giảm giá dòng',
+      });
+    }
+  });
+
+  const extraDisc = Math.round(toNumber(receipt?.extra_discount, 0));
+  if (extraDisc !== 0) {
+    result.push({
+      id: makeId('sitem'),
+      name: 'Giảm giá toàn bill',
+      unit_price: -Math.abs(extraDisc),
+      quantity: 1,
+      note: 'Voucher / khuyến mãi bill',
+    });
+  }
+
+  const extraFee = Math.round(toNumber(receipt?.extra_fee, 0));
+  if (extraFee > 0) {
+    result.push({
+      id: makeId('sitem'),
+      name: 'Phí ship / Phụ thu',
+      unit_price: extraFee,
+      quantity: 1,
+      note: 'Phí tách riêng',
+    });
+  }
+
+  return result;
+}
+
+function updateScanTotalsAndMismatch() {
+  const computed = Math.round(
+    scanState.items.reduce(
+      (sum, it) => sum + toNumber(it.unit_price, 0) * toNumber(it.quantity, 1),
+      0,
+    ),
+  );
+  scanPrintedTotal.textContent =
+    scanState.printedTotal > 0 ? formatVnd(scanState.printedTotal) : 'Không rõ';
+  scanComputedTotal.textContent = formatVnd(computed);
+
+  const diff = computed - scanState.printedTotal;
+  const hasMismatch = scanState.printedTotal > 0 && Math.abs(diff) >= 500;
+
+  if (hasMismatch) {
+    scanMismatchText.textContent = `Lệch ${formatVnd(Math.abs(diff))} so với tổng trên bill.`;
+    rescanProBtn.classList.toggle('hidden', scanState.tier === 'pro');
+    scanMismatchBanner.classList.remove('hidden');
+  } else {
+    scanMismatchBanner.classList.add('hidden');
+  }
+
+  scanApplyBtn.disabled = scanState.items.length === 0 || scanState.isBusy;
+}
+
+function renderScanItemsTable() {
+  scanItemsTbody.replaceChildren();
+
+  scanState.items.forEach((item) => {
+    const tr = document.createElement('tr');
+
+    const tdName = document.createElement('td');
+    const nameInput = document.createElement('input');
+    nameInput.type = 'text';
+    nameInput.className = 'cell-input';
+    nameInput.value = item.name;
+    nameInput.placeholder = 'Tên mặt hàng...';
+    nameInput.addEventListener('input', () => {
+      item.name = nameInput.value;
+    });
+    tdName.appendChild(nameInput);
+    tr.appendChild(tdName);
+
+    const tdPrice = document.createElement('td');
+    tdPrice.className = 'num';
+    const priceInput = document.createElement('input');
+    priceInput.type = 'text';
+    priceInput.inputMode = 'decimal';
+    priceInput.className = `cell-input num${item.unit_price < 0 ? ' cell-negative' : ''}`;
+    priceInput.value = formatNumberDots(item.unit_price);
+    priceInput.placeholder = '0';
+    priceInput.addEventListener('input', () => {
+      const oldVal = priceInput.value;
+      const oldCaret = priceInput.selectionStart ?? oldVal.length;
+      const countBefore = countMeaningfulChars(oldVal, oldCaret);
+      const { formatted, numeric } = formatRawNumericInput(oldVal);
+      if (priceInput.value !== formatted) {
+        priceInput.value = formatted;
+        const nextCaret = findCaretForMeaningfulCount(formatted, countBefore);
+        try {
+          priceInput.setSelectionRange(nextCaret, nextCaret);
+        } catch {
+          // Ignore selection errors
+        }
+      }
+      item.unit_price = numeric;
+      priceInput.classList.toggle('cell-negative', numeric < 0);
+      totalSpan.textContent = formatVnd(numeric * item.quantity);
+      totalSpan.classList.toggle('is-negative', numeric * item.quantity < 0);
+      updateScanTotalsAndMismatch();
+    });
+    tdPrice.appendChild(priceInput);
+    tr.appendChild(tdPrice);
+
+    const tdQty = document.createElement('td');
+    tdQty.className = 'num';
+    const qtyInput = document.createElement('input');
+    qtyInput.type = 'number';
+    qtyInput.min = '0';
+    qtyInput.step = 'any';
+    qtyInput.className = 'cell-input num';
+    qtyInput.value = String(item.quantity);
+    qtyInput.addEventListener('input', () => {
+      item.quantity = qtyInput.value === '' ? 1 : toNumber(qtyInput.value, 1);
+      totalSpan.textContent = formatVnd(item.unit_price * item.quantity);
+      totalSpan.classList.toggle(
+        'is-negative',
+        item.unit_price * item.quantity < 0,
+      );
+      updateScanTotalsAndMismatch();
+    });
+    tdQty.appendChild(qtyInput);
+    tr.appendChild(tdQty);
+
+    const tdTotal = document.createElement('td');
+    tdTotal.className = 'num';
+    const totalSpan = document.createElement('span');
+    const lineVal = item.unit_price * item.quantity;
+    totalSpan.className = `cell-total-text${lineVal < 0 ? ' is-negative' : ''}`;
+    totalSpan.textContent = formatVnd(lineVal);
+    tdTotal.appendChild(totalSpan);
+    tr.appendChild(tdTotal);
+
+    const tdDel = document.createElement('td');
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'row-del-btn';
+    delBtn.textContent = '×';
+    delBtn.setAttribute('aria-label', 'Xóa dòng');
+    delBtn.addEventListener('click', () => {
+      scanState.items = scanState.items.filter((it) => it.id !== item.id);
+      renderScanItemsTable();
+      updateScanTotalsAndMismatch();
+    });
+    tdDel.appendChild(delBtn);
+    tr.appendChild(tdDel);
+
+    scanItemsTbody.appendChild(tr);
+  });
+}
+
+function applyScanResponse(data) {
+  const scan = data?.scan || {};
+  const receipt = scan.receipt || {};
+
+  if (data?.drive_file) {
+    scanState.driveFile = data.drive_file;
+  }
+  scanState.model = scan.model || '';
+  scanState.tier = scan.tier || 'default';
+  scanState.billDate = receipt.bill_date || getTodayIso();
+  scanState.printedTotal = Math.round(toNumber(receipt.printed_total, 0));
+  scanState.confidenceNote = String(receipt.confidence_note || '');
+  scanState.items = buildEditableItemsFromReceipt(receipt);
+
+  scanStoreInput.value = receipt.store_name || '';
+
+  renderScanItemsTable();
+  updateScanTotalsAndMismatch();
+
+  receiptScanningState.classList.add('hidden');
+  receiptScanError.classList.add('hidden');
+  receiptResultsPane.classList.remove('hidden');
+}
+
+async function runReceiptScanRequest({
+  file = null,
+  tier = 'default',
+  useRescan = false,
+} = {}) {
+  if (!currentTrip) return;
+  const reqToken = ++scanRequestToken;
+  scanState.isBusy = true;
+  scanState.status = 'scanning';
+  scanState.hasActiveSession = true;
+  scanState.tier = tier;
+  scanApplyBtn.disabled = true;
+  rescanProBtn.disabled = true;
+  receiptScanError.classList.add('hidden');
+  receiptResultsPane.classList.add('hidden');
+  receiptScanningText.textContent =
+    tier === 'pro' ? 'Đang quét lại hóa đơn...' : 'Đang đọc hóa đơn...';
+  receiptScanningState.classList.remove('hidden');
+  startScanProgress();
+
+  try {
+    let response;
+    if (useRescan && scanState.driveFile?.fileId) {
+      response = await fetch(
+        `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/rescan/${encodeURIComponent(scanState.driveFile.fileId)}`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ tier }),
+        },
+      );
+    } else {
+      const formData = new FormData();
+      formData.append('image', file);
+      formData.append('tier', tier);
+      formData.append(
+        'upload_to_drive',
+        scanState.driveFile?.fileId ? 'false' : 'true',
+      );
+      response = await fetch(
+        `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/scan`,
+        {
+          method: 'POST',
+          credentials: 'same-origin',
+          body: formData,
+        },
+      );
+    }
+
+    const data = await response.json().catch(() => ({}));
+    if (reqToken !== scanRequestToken) return;
+    if (!response.ok) {
+      throw new Error(
+        data.error || `Lỗi quét hóa đơn (HTTP ${response.status}).`,
+      );
+    }
+    scanState.isBusy = false;
+    scanState.status = 'done';
+    applyScanResponse(data);
+    stopScanProgress(100);
+    if (scanState.isMinimized) {
+      showToast('Đã quét xong hóa đơn - bấm cửa sổ góc phải để xem.');
+    }
+  } catch (err) {
+    if (reqToken !== scanRequestToken) return;
+    scanState.isBusy = false;
+    scanState.status = 'error';
+    stopScanProgress(100);
+    receiptScanningState.classList.add('hidden');
+    receiptScanError.textContent = err.message || 'Không thể quét ảnh hóa đơn.';
+    receiptScanError.classList.remove('hidden');
+    if (scanState.items.length > 0) {
+      receiptResultsPane.classList.remove('hidden');
+    }
+    if (scanState.isMinimized) {
+      showToast(err.message || 'Không thể quét ảnh hóa đơn.', 'error');
+    }
+  } finally {
+    if (reqToken === scanRequestToken) {
+      scanState.isBusy = false;
+      rescanProBtn.disabled = false;
+      scanApplyBtn.disabled = scanState.items.length === 0;
+      updateMiniWidgetUI();
+    }
+  }
+}
+
+async function handleReceiptFileSelected(rawFile) {
+  if (!rawFile || !rawFile.type.startsWith('image/')) {
+    showToast('Vui lòng chọn tệp hình ảnh hợp lệ.', 'error');
+    return;
+  }
+
+  const compressToken = ++scanRequestToken;
+  scanState.hasActiveSession = true;
+  scanState.status = 'scanning';
+  scanState.tier = 'default';
+  scanState.isBusy = true;
+  receiptDropzone.classList.add('hidden');
+  receiptReviewGrid.classList.remove('hidden');
+  receiptScanError.classList.add('hidden');
+  receiptResultsPane.classList.add('hidden');
+  receiptScanningText.textContent = 'Đang đọc hóa đơn...';
+  receiptScanningState.classList.remove('hidden');
+  startScanProgress();
+
+  try {
+    const compressed = await compressReceiptImage(rawFile, {
+      maxWidth: 1024,
+      quality: 0.78,
+    });
+    if (compressToken !== scanRequestToken) return;
+    revokeScanPreviewUrl();
+    scanState.previewUrl = URL.createObjectURL(compressed.blob);
+    scanState.compressedFile = compressed.file;
+    scanState.driveFile = null;
+
+    receiptPreviewImg.src = scanState.previewUrl;
+
+    await runReceiptScanRequest({
+      file: compressed.file,
+      tier: 'default',
+      useRescan: false,
+    });
+  } catch (err) {
+    if (compressToken !== scanRequestToken) return;
+    scanState.isBusy = false;
+    scanState.status = 'error';
+    stopScanProgress(100);
+    receiptScanningState.classList.add('hidden');
+    receiptScanError.textContent = err.message || 'Không thể nén ảnh hóa đơn.';
+    receiptScanError.classList.remove('hidden');
+    if (scanState.isMinimized) {
+      showToast(err.message || 'Không thể nén ảnh hóa đơn.', 'error');
+    }
+  }
+}
+
+receiptDropzone.addEventListener('click', () => receiptFileInput.click());
+receiptDropzone.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' || event.key === ' ') {
+    event.preventDefault();
+    receiptFileInput.click();
+  }
+});
+receiptPickAnotherBtn.addEventListener('click', () => {
+  resetReceiptScanDialog();
+  receiptFileInput.click();
+});
+receiptFileInput.addEventListener('change', () => {
+  const file = receiptFileInput.files?.[0];
+  if (file) handleReceiptFileSelected(file);
+});
+
+['dragenter', 'dragover'].forEach((evtName) => {
+  receiptDropzone.addEventListener(evtName, (event) => {
+    event.preventDefault();
+    receiptDropzone.classList.add('is-dragover');
+  });
+});
+['dragleave', 'drop'].forEach((evtName) => {
+  receiptDropzone.addEventListener(evtName, (event) => {
+    event.preventDefault();
+    receiptDropzone.classList.remove('is-dragover');
+  });
+});
+receiptDropzone.addEventListener('drop', (event) => {
+  const file = event.dataTransfer?.files?.[0];
+  if (file) handleReceiptFileSelected(file);
+});
+
+document.addEventListener('paste', (event) => {
+  if (!receiptScanDialog.open || scanState.isBusy) return;
+  const items = Array.from(event.clipboardData?.items || []);
+  const imgItem = items.find((it) => it.type.startsWith('image/'));
+  if (!imgItem) return;
+  const file = imgItem.getAsFile();
+  if (file) handleReceiptFileSelected(file);
+});
+
+rescanProBtn.addEventListener('click', () => {
+  if (scanState.isBusy) return;
+  if (scanState.driveFile?.fileId) {
+    runReceiptScanRequest({ tier: 'pro', useRescan: true });
+  } else if (scanState.compressedFile) {
+    runReceiptScanRequest({
+      file: scanState.compressedFile,
+      tier: 'pro',
+      useRescan: false,
+    });
+  }
+});
+
+scanAddRowBtn.addEventListener('click', () => {
+  scanState.items.push({
+    id: makeId('sitem'),
+    name: '',
+    unit_price: 0,
+    quantity: 1,
+    note: '',
+  });
+  renderScanItemsTable();
+  updateScanTotalsAndMismatch();
+});
+
+scanApplyBtn.addEventListener('click', async () => {
+  if (!currentTrip || !canUserEdit() || scanState.items.length === 0) return;
+  const members = getMembers();
+  if (members.length === 0) {
+    showToast('Hãy thêm ít nhất 1 thành viên trước khi thêm hóa đơn.', 'error');
+    return;
+  }
+
+  const allMemberIds = members.map((m) => m.id);
+  const storeName = scanStoreInput.value.trim();
+  const payerId = scanPayerSelect.value || members[0].id;
+  const newRows = [];
+
+  scanState.items.forEach((it) => {
+    const cleanName = String(it.name || '').trim();
+    if (!cleanName && toNumber(it.unit_price, 0) === 0) return;
+    newRows.push({
+      type: 'item',
+      id: makeId('item'),
+      name: cleanName || 'Mặt hàng',
+      unit_price: Math.round(toNumber(it.unit_price, 0)),
+      quantity: toNumber(it.quantity, 1) > 0 ? toNumber(it.quantity, 1) : 1,
+      discount: 0,
+      note: String(it.note || storeName || '').trim(),
+      consumers: [...allMemberIds],
+    });
+  });
+
+  if (newRows.length === 0) {
+    showToast('Không có mặt hàng hợp lệ để thêm.', 'error');
+    return;
+  }
+
+  newRows.push({
+    type: 'payer',
+    id: makeId('bill'),
+    payer_id: payerId,
+    store_name: storeName,
+    bill_date: scanState.billDate || getTodayIso(),
+    extra_discount: 0,
+    extra_fee: 0,
+    note: '',
+    receipt_file_id: scanState.driveFile?.fileId || '',
+  });
+
+  clearTimeout(autoSaveTimer);
+  autoSaveTimer = null;
+
+  const prevRowsSnapshot = cloneTableRows(tableRows);
+  const nextRows = [...tableRows, ...newRows];
+  const nextBills = tableRowsToBills(nextRows);
+
+  scanApplyBtn.disabled = true;
+  const ok = await persistImmediate(
+    { ...currentTrip.data, bills: nextBills },
+    `Đã thêm ${newRows.length - 1} mặt hàng từ hóa đơn vào bảng chi tiêu.`,
+  );
+  scanApplyBtn.disabled = false;
+  if (ok) {
+    pushUndoSnapshot(prevRowsSnapshot);
+    resetReceiptScanDialog();
+    closeModal(receiptScanDialog);
+  }
+});
+
+// ===== Saved Receipt Viewer Zoom & Pan =====
+const viewerState = {
+  scale: 1,
+  x: 0,
+  y: 0,
+  isPanning: false,
+  startX: 0,
+  startY: 0,
+  originX: 0,
+  originY: 0,
+  pointerId: null,
+};
+
+function applyViewerTransform() {
+  receiptViewerImg.style.transform = `translate(${viewerState.x}px, ${viewerState.y}px) scale(${viewerState.scale})`;
+  viewerZoomResetBtn.textContent = `${Math.round(viewerState.scale * 100)}%`;
+}
+
+function resetViewerTransform() {
+  viewerState.scale = 1;
+  viewerState.x = 0;
+  viewerState.y = 0;
+  viewerState.isPanning = false;
+  viewerState.pointerId = null;
+  receiptViewerFrame.classList.remove('is-panning');
+  applyViewerTransform();
+}
+
+function setViewerScale(nextScale) {
+  const clamped = Math.max(1, Math.min(4, Math.round(nextScale * 100) / 100));
+  viewerState.scale = clamped;
+  if (clamped === 1) {
+    viewerState.x = 0;
+    viewerState.y = 0;
+  }
+  applyViewerTransform();
+}
+
+viewerZoomOutBtn.addEventListener('click', () =>
+  setViewerScale(viewerState.scale - 0.5),
+);
+viewerZoomInBtn.addEventListener('click', () =>
+  setViewerScale(viewerState.scale + 0.5),
+);
+viewerZoomResetBtn.addEventListener('click', resetViewerTransform);
+
+receiptViewerFrame.addEventListener(
+  'wheel',
+  (event) => {
+    event.preventDefault();
+    const delta = event.deltaY < 0 ? 0.25 : -0.25;
+    setViewerScale(viewerState.scale + delta);
+  },
+  { passive: false },
+);
+
+receiptViewerFrame.addEventListener('dblclick', () => {
+  if (viewerState.scale > 1) resetViewerTransform();
+  else setViewerScale(2);
+});
+
+receiptViewerFrame.addEventListener('pointerdown', (event) => {
+  if (viewerState.scale <= 1) return;
+  viewerState.isPanning = true;
+  viewerState.pointerId = event.pointerId;
+  viewerState.startX = event.clientX;
+  viewerState.startY = event.clientY;
+  viewerState.originX = viewerState.x;
+  viewerState.originY = viewerState.y;
+  receiptViewerFrame.classList.add('is-panning');
+  receiptViewerFrame.setPointerCapture(event.pointerId);
+});
+
+receiptViewerFrame.addEventListener('pointermove', (event) => {
+  if (!viewerState.isPanning || viewerState.pointerId !== event.pointerId)
+    return;
+  viewerState.x = viewerState.originX + (event.clientX - viewerState.startX);
+  viewerState.y = viewerState.originY + (event.clientY - viewerState.startY);
+  applyViewerTransform();
+});
+
+function endViewerPan(event) {
+  if (!viewerState.isPanning || viewerState.pointerId !== event.pointerId)
+    return;
+  viewerState.isPanning = false;
+  viewerState.pointerId = null;
+  receiptViewerFrame.classList.remove('is-panning');
+}
+
+receiptViewerFrame.addEventListener('pointerup', endViewerPan);
+receiptViewerFrame.addEventListener('pointercancel', endViewerPan);
+receiptViewerDialog.addEventListener('close', resetViewerTransform);
+
+function openSavedReceiptViewer(payerRow) {
+  if (!currentTrip || !payerRow?.receipt_file_id) return;
+  const url = `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/image/${encodeURIComponent(payerRow.receipt_file_id)}`;
+  receiptViewerTitle.textContent = payerRow.store_name
+    ? `Hóa đơn: ${payerRow.store_name}`
+    : 'Ảnh hóa đơn đã lưu';
+  resetViewerTransform();
+  receiptViewerImg.src = url;
+  receiptViewerLink.href = url;
+  openModal(receiptViewerDialog);
 }
 
 // ===== Init =====
@@ -2013,27 +3436,34 @@ async function init() {
     .trim()
     .toUpperCase();
 
-  try {
-    const authData = await apiGet('/api/auth/me');
-    renderHeader(authData.authenticated ? authData.account : null);
-  } catch {
-    renderHeader(null);
-  }
+  const authPromise = apiGet('/api/auth/me')
+    .then((authData) => {
+      renderHeader(authData.authenticated ? authData.account : null);
+    })
+    .catch(() => {
+      renderHeader(null);
+    });
 
   if (!currentCode) {
     showError('Thiếu mã cuộc vui trên đường dẫn.');
+    await authPromise;
     return;
   }
 
-  try {
-    const res = await apiGet(`/api/trips/code/${encodeURIComponent(currentCode)}`);
-    currentTrip = res.trip;
-    tableRows = billsToTableRows(currentTrip?.data?.bills);
-    renderAll();
-    recordRecentViewedTrip(currentTrip, currentSummary);
-  } catch (err) {
-    showError(err.message || 'Không tìm thấy cuộc vui với mã này.');
-  }
+  const tripPromise = apiGet(
+    `/api/trips/code/${encodeURIComponent(currentCode)}`,
+  )
+    .then((res) => {
+      currentTrip = res.trip;
+      tableRows = billsToTableRows(currentTrip?.data?.bills);
+      renderAll();
+      recordRecentViewedTrip(currentTrip, currentSummary);
+    })
+    .catch((err) => {
+      showError(err.message || 'Không tìm thấy cuộc vui với mã này.');
+    });
+
+  await Promise.all([authPromise, tripPromise]);
 }
 
 init();

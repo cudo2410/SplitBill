@@ -16,7 +16,10 @@
     <link rel="stylesheet" href="/css/trips.css" />
   </head>
   <body class="home-body">
-    <header class="topbar">
+    <header class="topbar is-loading">
+      <div class="topbar-skeleton-strip" role="status" aria-label="Đang tải thanh điều hướng">
+        <span class="skeleton topbar-skeleton-bar" aria-hidden="true"></span>
+      </div>
       <div class="topbar-inner">
         <a id="brand-home-link" class="brand" href="/">
           <span class="brand-mark">SB</span>
@@ -46,9 +49,7 @@
             type="button"
             aria-label="Chuyển giao diện sáng/tối"
           ></button>
-          <div id="header-auth" class="header-auth">
-            <span class="muted">Đang tải...</span>
-          </div>
+          <div id="header-auth" class="header-auth"></div>
         </div>
       </div>
     </header>
@@ -62,6 +63,80 @@
 
       <!-- View 1: Trang chủ -->
       <div id="view-home" class="app-view" data-view="home">
+        <div id="home-loading-skeleton" class="home-skeleton-shell" role="status" aria-label="Đang tải trang chủ">
+          <section class="home-skel-hero" aria-hidden="true">
+            <div class="home-hero-left">
+              <span class="skeleton home-skel-eyebrow"></span>
+              <div class="home-skel-join-box">
+                <span class="skeleton home-skel-label"></span>
+                <span class="skeleton home-skel-input"></span>
+                <span class="skeleton home-skel-submit"></span>
+              </div>
+              <div class="home-skel-cta-row">
+                <span class="skeleton home-skel-cta-solid"></span>
+                <span class="skeleton home-skel-cta-ghost"></span>
+              </div>
+            </div>
+
+            <div class="home-hero-right">
+              <div class="home-skel-heading-group">
+                <span class="skeleton home-skel-h1-a"></span>
+                <span class="skeleton home-skel-h1-b"></span>
+                <span class="skeleton home-skel-p-a"></span>
+                <span class="skeleton home-skel-p-b"></span>
+              </div>
+              <div class="home-skel-highlights">
+                <span class="skeleton home-skel-highlight"></span>
+                <span class="skeleton home-skel-highlight"></span>
+                <span class="skeleton home-skel-highlight"></span>
+                <span class="skeleton home-skel-highlight"></span>
+              </div>
+            </div>
+          </section>
+
+          <section class="home-skel-steps" aria-hidden="true">
+            <div class="home-skel-steps-head">
+              <span class="skeleton home-skel-section-title"></span>
+              <span class="skeleton home-skel-section-sub"></span>
+            </div>
+            <div class="guide-grid">
+              <article class="card home-skel-step-card mb-0">
+                <span class="skeleton home-skel-step-badge"></span>
+                <span class="skeleton home-skel-step-title"></span>
+                <span class="skeleton home-skel-step-line"></span>
+                <span class="skeleton home-skel-step-line-short"></span>
+              </article>
+              <article class="card home-skel-step-card mb-0">
+                <span class="skeleton home-skel-step-badge"></span>
+                <span class="skeleton home-skel-step-title"></span>
+                <span class="skeleton home-skel-step-line"></span>
+                <span class="skeleton home-skel-step-line-short"></span>
+              </article>
+              <article class="card home-skel-step-card mb-0">
+                <span class="skeleton home-skel-step-badge"></span>
+                <span class="skeleton home-skel-step-title"></span>
+                <span class="skeleton home-skel-step-line"></span>
+                <span class="skeleton home-skel-step-line-short"></span>
+              </article>
+            </div>
+          </section>
+
+          <section class="card home-skel-preview mb-0" aria-hidden="true">
+            <div class="home-skel-preview-copy">
+              <span class="skeleton home-skel-section-title"></span>
+              <span class="skeleton home-skel-step-line"></span>
+              <span class="skeleton home-skel-step-line-short"></span>
+              <span class="skeleton home-skel-preview-btn"></span>
+            </div>
+            <div class="home-skel-preview-board">
+              <span class="skeleton home-skel-board-row"></span>
+              <span class="skeleton home-skel-board-row"></span>
+              <span class="skeleton home-skel-board-row"></span>
+            </div>
+          </section>
+        </div>
+
+        <div id="home-real-content" class="hidden">
         <section class="home-hero">
           <div class="home-hero-left">
             <span class="home-eyebrow">SplitBill - Campu chia nhanh gọn</span>
@@ -124,7 +199,7 @@
               </div>
               <div class="home-highlight-item">
                 <span class="highlight-dot" aria-hidden="true"></span>
-                <span>Quét hóa đơn AI tự động</span>
+                <span>Quét hóa đơn tự động</span>
               </div>
             </div>
           </div>
@@ -254,7 +329,7 @@
             <div class="meta-block">
               <div class="meta-label">Service Account Email (quyền Editor)</div>
               <div class="code-row">
-                <code id="sa-email">Đang tải...</code>
+                <code id="sa-email"><span class="skeleton skeleton-sa-email" aria-hidden="true"></span></code>
                 <button id="copy-btn" class="btn btn-sm" type="button" disabled>
                   Sao chép
                 </button>
@@ -263,15 +338,27 @@
 
             <div class="meta-block">
               <div class="meta-label">Cấu hình môi trường</div>
-              <div id="config-list">Đang tải...</div>
+              <div id="config-list">
+                <div class="skeleton-stack" aria-hidden="true">
+                  <span class="skeleton skeleton-status-row skeleton-w-full"></span>
+                  <span class="skeleton skeleton-status-row skeleton-w-full"></span>
+                  <span class="skeleton skeleton-status-row skeleton-w-full"></span>
+                </div>
+              </div>
             </div>
 
             <div class="meta-block">
               <div class="meta-label">Kết nối dịch vụ</div>
-              <div id="checks-list">Đang tải...</div>
+              <div id="checks-list">
+                <div class="skeleton-stack" aria-hidden="true">
+                  <span class="skeleton skeleton-status-row skeleton-w-full"></span>
+                  <span class="skeleton skeleton-status-row skeleton-w-full"></span>
+                </div>
+              </div>
             </div>
           </div>
         </details>
+        </div>
       </div>
 
       <!-- View 2: Cuộc vui của bạn -->
@@ -288,6 +375,103 @@
         </section>
 
         <section id="all-trips-section" class="trips-main-section" aria-labelledby="all-trips-heading">
+          <div id="trips-auth-skeleton" class="trips-skeleton-shell" role="status" aria-label="Đang tải danh sách cuộc vui">
+            <div class="trips-skel-head" aria-hidden="true">
+              <div class="trips-skel-head-copy">
+                <span class="skeleton trips-skel-heading"></span>
+                <span class="skeleton trips-skel-subtitle"></span>
+              </div>
+              <span class="skeleton trips-skel-create-btn"></span>
+            </div>
+
+            <div class="trips-skel-toolbar" aria-hidden="true">
+              <div class="trips-skel-pills">
+                <span class="skeleton trips-skel-pill"></span>
+                <span class="skeleton trips-skel-pill"></span>
+                <span class="skeleton trips-skel-pill"></span>
+              </div>
+              <span class="skeleton trips-skel-search"></span>
+            </div>
+
+            <div class="trips-summary-grid" aria-hidden="true">
+              <article class="trip-skeleton-card">
+                <div class="trip-summary-head">
+                  <div class="trip-summary-title-row">
+                    <span class="skeleton trip-skel-title"></span>
+                    <span class="skeleton trip-skel-code"></span>
+                  </div>
+                  <div class="trip-skel-badges">
+                    <span class="skeleton trip-skel-badge"></span>
+                    <span class="skeleton trip-skel-badge"></span>
+                  </div>
+                </div>
+                <div class="trip-stat-strip">
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                </div>
+                <div class="trip-summary-foot">
+                  <span class="skeleton trip-skel-time"></span>
+                  <div class="trip-summary-actions">
+                    <span class="skeleton trip-skel-btn"></span>
+                    <span class="skeleton trip-skel-btn"></span>
+                  </div>
+                </div>
+              </article>
+
+              <article class="trip-skeleton-card">
+                <div class="trip-summary-head">
+                  <div class="trip-summary-title-row">
+                    <span class="skeleton trip-skel-title"></span>
+                    <span class="skeleton trip-skel-code"></span>
+                  </div>
+                  <div class="trip-skel-badges">
+                    <span class="skeleton trip-skel-badge"></span>
+                    <span class="skeleton trip-skel-badge"></span>
+                  </div>
+                </div>
+                <div class="trip-stat-strip">
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                </div>
+                <div class="trip-summary-foot">
+                  <span class="skeleton trip-skel-time"></span>
+                  <div class="trip-summary-actions">
+                    <span class="skeleton trip-skel-btn"></span>
+                    <span class="skeleton trip-skel-btn"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
+          </div>
+
           <div id="trips-guest-card" class="card trips-guest-card hidden">
             <h1>Cuộc vui của bạn</h1>
             <p class="subtitle">
@@ -331,7 +515,159 @@
               />
             </div>
 
-            <div id="trips-loading" class="card muted">Đang tải danh sách cuộc vui...</div>
+            <div id="trips-loading" class="trips-summary-grid" role="status" aria-label="Đang tải danh sách cuộc vui">
+              <article class="trip-skeleton-card" aria-hidden="true">
+                <div class="trip-summary-head">
+                  <div class="trip-summary-title-row">
+                    <span class="skeleton trip-skel-title"></span>
+                    <span class="skeleton trip-skel-code"></span>
+                  </div>
+                  <div class="trip-skel-badges">
+                    <span class="skeleton trip-skel-badge"></span>
+                    <span class="skeleton trip-skel-badge"></span>
+                  </div>
+                </div>
+                <div class="trip-stat-strip">
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                </div>
+                <div class="trip-summary-foot">
+                  <span class="skeleton trip-skel-time"></span>
+                  <div class="trip-summary-actions">
+                    <span class="skeleton trip-skel-btn"></span>
+                    <span class="skeleton trip-skel-btn"></span>
+                  </div>
+                </div>
+              </article>
+
+              <article class="trip-skeleton-card" aria-hidden="true">
+                <div class="trip-summary-head">
+                  <div class="trip-summary-title-row">
+                    <span class="skeleton trip-skel-title"></span>
+                    <span class="skeleton trip-skel-code"></span>
+                  </div>
+                  <div class="trip-skel-badges">
+                    <span class="skeleton trip-skel-badge"></span>
+                    <span class="skeleton trip-skel-badge"></span>
+                  </div>
+                </div>
+                <div class="trip-stat-strip">
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                </div>
+                <div class="trip-summary-foot">
+                  <span class="skeleton trip-skel-time"></span>
+                  <div class="trip-summary-actions">
+                    <span class="skeleton trip-skel-btn"></span>
+                    <span class="skeleton trip-skel-btn"></span>
+                  </div>
+                </div>
+              </article>
+
+              <article class="trip-skeleton-card" aria-hidden="true">
+                <div class="trip-summary-head">
+                  <div class="trip-summary-title-row">
+                    <span class="skeleton trip-skel-title"></span>
+                    <span class="skeleton trip-skel-code"></span>
+                  </div>
+                  <div class="trip-skel-badges">
+                    <span class="skeleton trip-skel-badge"></span>
+                    <span class="skeleton trip-skel-badge"></span>
+                  </div>
+                </div>
+                <div class="trip-stat-strip">
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                </div>
+                <div class="trip-summary-foot">
+                  <span class="skeleton trip-skel-time"></span>
+                  <div class="trip-summary-actions">
+                    <span class="skeleton trip-skel-btn"></span>
+                    <span class="skeleton trip-skel-btn"></span>
+                  </div>
+                </div>
+              </article>
+
+              <article class="trip-skeleton-card" aria-hidden="true">
+                <div class="trip-summary-head">
+                  <div class="trip-summary-title-row">
+                    <span class="skeleton trip-skel-title"></span>
+                    <span class="skeleton trip-skel-code"></span>
+                  </div>
+                  <div class="trip-skel-badges">
+                    <span class="skeleton trip-skel-badge"></span>
+                    <span class="skeleton trip-skel-badge"></span>
+                  </div>
+                </div>
+                <div class="trip-stat-strip">
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                  <div class="trip-stat-box">
+                    <span class="skeleton trip-skel-stat-label"></span>
+                    <span class="skeleton trip-skel-stat-val"></span>
+                  </div>
+                </div>
+                <div class="trip-summary-foot">
+                  <span class="skeleton trip-skel-time"></span>
+                  <div class="trip-summary-actions">
+                    <span class="skeleton trip-skel-btn"></span>
+                    <span class="skeleton trip-skel-btn"></span>
+                  </div>
+                </div>
+              </article>
+            </div>
             <div id="trips-grid" class="trips-summary-grid hidden"></div>
             <div id="trips-empty" class="empty-state hidden"></div>
           </div>
@@ -453,9 +789,6 @@
               <button type="button" id="share-perm-view" aria-pressed="true">Chỉ xem</button>
               <button type="button" id="share-perm-edit" aria-pressed="false">Chỉnh sửa</button>
             </div>
-            <span class="muted text-xs">
-              Quyền được kiểm tra trực tiếp trên Server. Sửa tham số URL không thể tự nâng quyền.
-            </span>
           </div>
 
           <hr class="divider-line" />
@@ -477,8 +810,7 @@
           </div>
         </div>
 
-        <div class="dialog-footer footer-between">
-          <button type="button" id="regen-code-btn" class="btn btn-danger-ghost btn-sm">Đổi mã mới</button>
+        <div class="dialog-footer">
           <button type="button" class="btn btn-primary" data-close-dialog>Xong</button>
         </div>
       </div>
@@ -664,7 +996,7 @@
       </div>
     </dialog>
 
-    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+    <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
 
     <script type="module" src="/js/home.js"></script>
   </body>
