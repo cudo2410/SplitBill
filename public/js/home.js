@@ -3,6 +3,16 @@ import { VIETNAM_BANKS, buildVietQrUrl } from './banks.js';
 import { initThemeToggle, transitionTheme, getPreferredTheme } from './theme.js';
 import { enhanceDialog, openModal, closeModal } from './dialog.js';
 import { renderUserMenu } from './user-menu.js';
+import { formatVnd } from './calculator.js';
+
+const VALID_TABS = ['home', 'trips', 'friends', 'debts'];
+const TAB_TITLES = {
+  home: 'SplitBill - Chia hóa đơn mua sắm',
+  trips: 'Cuộc vui của bạn - SplitBill',
+  friends: 'Hội chí cốt - SplitBill',
+  debts: 'Sổ nợ - SplitBill',
+};
+const RECENT_VIEWED_KEY = 'splitbill_recent_viewed_trips';
 
 const AUTH_ERROR_MESSAGES = {
   oauth_denied: 'Bạn đã hủy đăng nhập Google.',
@@ -20,29 +30,44 @@ const CONFIG_LABELS = {
   hasGeminiApiKey: 'Biến GEMINI_API_KEY',
 };
 
+const brandHomeLink = document.getElementById('brand-home-link');
+const topbarNav = document.getElementById('topbar-nav');
+const navPillIndicator = document.getElementById('nav-pill-indicator');
+const navButtons = Array.from(document.querySelectorAll('[data-nav-tab]'));
+const switchTabButtons = Array.from(document.querySelectorAll('[data-switch-tab]'));
+const views = Array.from(document.querySelectorAll('[data-view]'));
+
 const themeToggleBtn = document.getElementById('theme-toggle');
 const headerAuth = document.getElementById('header-auth');
 const authErrorBanner = document.getElementById('auth-error-banner');
-const guestJoinHint = document.getElementById('guest-join-hint');
-const workspaceSection = document.getElementById('workspace-section');
-const workspaceGreeting = document.getElementById('workspace-greeting');
 
+// Home elements
 const joinForm = document.getElementById('join-form');
 const joinCodeInput = document.getElementById('join-code-input');
 const joinSubmitBtn = document.getElementById('join-submit-btn');
 const joinError = document.getElementById('join-error');
+const heroAuthCta = document.getElementById('hero-auth-cta');
+const heroGuestCta = document.getElementById('hero-guest-cta');
+const heroCreateBtn = document.getElementById('hero-create-btn');
 
+// Trips view elements
+const recentViewedSection = document.getElementById('recent-viewed-section');
+const recentViewedList = document.getElementById('recent-viewed-list');
+const clearRecentBtn = document.getElementById('clear-recent-btn');
+const tripsGuestCard = document.getElementById('trips-guest-card');
+const tripsAuthArea = document.getElementById('trips-auth-area');
+const tripsGreeting = document.getElementById('trips-greeting');
 const openCreateBtn = document.getElementById('open-create-btn');
+const pillCountAll = document.getElementById('pill-count-all');
+const pillCountOwned = document.getElementById('pill-count-owned');
+const pillCountJoined = document.getElementById('pill-count-joined');
+const roleFilterButtons = Array.from(document.querySelectorAll('[data-role-filter]'));
+const tripsSearchInput = document.getElementById('trips-search-input');
+const tripsLoading = document.getElementById('trips-loading');
+const tripsGrid = document.getElementById('trips-grid');
+const tripsEmpty = document.getElementById('trips-empty');
 
-const tabOwned = document.getElementById('tab-owned');
-const tabRecent = document.getElementById('tab-recent');
-const panelOwned = document.getElementById('panel-owned');
-const panelRecent = document.getElementById('panel-recent');
-const countOwned = document.getElementById('count-owned');
-const countRecent = document.getElementById('count-recent');
-const ownedList = document.getElementById('owned-list');
-const recentList = document.getElementById('recent-list');
-
+// Dialogs
 const createDialog = enhanceDialog(document.getElementById('create-trip-dialog'));
 const createForm = document.getElementById('create-trip-form');
 const tripTitleInput = document.getElementById('trip-title-input');
@@ -82,6 +107,7 @@ const qrPlate = document.getElementById('qr-plate');
 const qrPreview = document.getElementById('qr-preview');
 const qrCaption = document.getElementById('qr-caption');
 
+// Health check
 const overallBadge = document.getElementById('overall-badge');
 const checkedAt = document.getElementById('checked-at');
 const oauthRedirectUriEl = document.getElementById('oauth-redirect-uri');
@@ -91,11 +117,19 @@ const copyBtn = document.getElementById('copy-btn');
 const configList = document.getElementById('config-list');
 const checksList = document.getElementById('checks-list');
 const refreshBtn = document.getElementById('refresh-btn');
+
 const toastEl = document.getElementById('toast');
 
 let currentAccount = null;
+let authResolved = false;
 let currentSaEmail = '';
 let toastTimer = null;
+
+let activeTab = 'home';
+let allTrips = [];
+let tripsLoaded = false;
+let roleFilter = 'all';
+let searchQuery = '';
 let createPermission = 'view';
 let activeShareTrip = null;
 let pendingDeleteTrip = null;
@@ -109,6 +143,18 @@ function showToast(message, type = 'ok') {
   toastTimer = setTimeout(() => {
     toastEl.className = 'toast';
   }, 2800);
+}
+
+function removeVietnameseDiacritics(str) {
+  return String(str || '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+}
+
+function normalizeSearch(str) {
+  return removeVietnameseDiacritics(str).toLowerCase().trim();
 }
 
 function formatDateTime(iso) {
@@ -128,58 +174,531 @@ function buildShareLink(code) {
   return `${window.location.origin}/trip.html?code=${encodeURIComponent(code)}`;
 }
 
-// Wire close buttons inside all dialogs
 document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
+  btn.addEventListener('click', () => closeModal(btn.closest('dialog')));
+});
+
+// ===== Persistent Header & Smooth Sliding Blue Pill Indicator =====
+function getTabFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  const tab = String(params.get('tab') || 'home').toLowerCase();
+  return VALID_TABS.includes(tab) ? tab : 'home';
+}
+
+function positionNavIndicator({ animate = true } = {}) {
+  const activeBtn = navButtons.find((btn) => btn.dataset.navTab === activeTab);
+  if (!activeBtn || !topbarNav || !navPillIndicator) return;
+
+  const rectWidth = activeBtn.offsetWidth;
+  if (rectWidth <= 0) {
+    navPillIndicator.classList.remove('is-ready');
+    topbarNav.classList.remove('has-indicator');
+    return;
+  }
+
+  if (!animate) {
+    navPillIndicator.classList.add('no-anim');
+  } else {
+    navPillIndicator.classList.remove('no-anim');
+  }
+
+  topbarNav.classList.add('has-indicator');
+  navPillIndicator.style.width = `${rectWidth}px`;
+  navPillIndicator.style.transform = `translateX(${activeBtn.offsetLeft}px)`;
+  navPillIndicator.classList.add('is-ready');
+
+  if (!animate) {
+    void navPillIndicator.offsetWidth;
+    navPillIndicator.classList.remove('no-anim');
+  }
+}
+
+function switchTab(nextTab, { pushUrl = true, animateIndicator = true } = {}) {
+  const target = VALID_TABS.includes(nextTab) ? nextTab : 'home';
+  const changed = target !== activeTab;
+  activeTab = target;
+
+  navButtons.forEach((btn) => {
+    if (btn.dataset.navTab === target) {
+      btn.setAttribute('aria-current', 'page');
+    } else {
+      btn.removeAttribute('aria-current');
+    }
+  });
+
+  positionNavIndicator({ animate: animateIndicator });
+
+  views.forEach((viewEl) => {
+    const isMatch = viewEl.dataset.view === target;
+    viewEl.classList.toggle('hidden', !isMatch);
+    if (isMatch && changed) {
+      viewEl.style.animation = 'none';
+      void viewEl.offsetWidth;
+      viewEl.style.animation = '';
+    }
+  });
+
+  document.title = TAB_TITLES[target] || TAB_TITLES.home;
+
+  if (pushUrl) {
+    const nextUrl = target === 'home' ? '/' : `/?tab=${encodeURIComponent(target)}`;
+    if (`${window.location.pathname}${window.location.search}` !== nextUrl) {
+      window.history.pushState({ tab: target }, '', nextUrl);
+    }
+  }
+
+  if (target === 'trips') {
+    renderRecentViewed();
+    if (authResolved && currentAccount && !tripsLoaded) {
+      loadTrips();
+    }
+  }
+}
+
+navButtons.forEach((btn) => {
   btn.addEventListener('click', () => {
-    const dlg = btn.closest('dialog');
-    closeModal(dlg);
+    switchTab(btn.dataset.navTab, { pushUrl: true, animateIndicator: true });
   });
 });
 
-// Accessible Tabs (supports focusgroup + fallback keyboard arrow navigation + hidden="until-found")
-const tabPairs = [
-  { tab: tabOwned, panel: panelOwned },
-  { tab: tabRecent, panel: panelRecent },
-];
+switchTabButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    switchTab(btn.dataset.switchTab, { pushUrl: true, animateIndicator: true });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  });
+});
 
-function selectTab(targetTab, { focus = false } = {}) {
-  for (const { tab, panel } of tabPairs) {
-    const isSelected = tab === targetTab;
-    tab.setAttribute('aria-selected', String(isSelected));
-    tab.toggleAttribute('focusgroupstart', isSelected);
-    tab.tabIndex = isSelected ? 0 : -1;
-    if (isSelected) {
-      panel.removeAttribute('hidden');
-      panel.setAttribute('tabindex', '0');
-    } else {
-      panel.setAttribute('hidden', 'until-found');
-      panel.removeAttribute('tabindex');
-    }
-  }
-  targetTab.scrollIntoView({ block: 'nearest', inline: 'nearest', container: 'nearest' });
-  if (focus) targetTab.focus();
+brandHomeLink.addEventListener('click', (event) => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  switchTab('home', { pushUrl: true, animateIndicator: true });
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
+window.addEventListener('popstate', () => {
+  switchTab(getTabFromUrl(), { pushUrl: false, animateIndicator: true });
+});
+
+window.addEventListener('resize', () => {
+  positionNavIndicator({ animate: false });
+});
+
+if (document.fonts && document.fonts.ready) {
+  document.fonts.ready.then(() => positionNavIndicator({ animate: false }));
 }
 
-tabPairs.forEach(({ tab, panel }, index) => {
-  tab.addEventListener('click', () => selectTab(tab));
-  panel.addEventListener('beforematch', () => selectTab(tab));
+// ===== Recently Viewed Trips (localStorage) =====
+function readRecentViewed() {
+  try {
+    const raw = localStorage.getItem(RECENT_VIEWED_KEY);
+    const parsed = JSON.parse(raw || '[]');
+    return Array.isArray(parsed) ? parsed.slice(0, 6) : [];
+  } catch {
+    return [];
+  }
+}
 
-  if (!Object.hasOwn(HTMLElement.prototype, 'focusGroup')) {
-    tab.addEventListener('keydown', (event) => {
-      let nextIdx = null;
-      if (event.key === 'ArrowRight') nextIdx = (index + 1) % tabPairs.length;
-      else if (event.key === 'ArrowLeft') nextIdx = (index - 1 + tabPairs.length) % tabPairs.length;
-      else if (event.key === 'Home') nextIdx = 0;
-      else if (event.key === 'End') nextIdx = tabPairs.length - 1;
-      if (nextIdx !== null) {
-        event.preventDefault();
-        selectTab(tabPairs[nextIdx].tab, { focus: true });
-      }
+function renderRecentViewed() {
+  const items = readRecentViewed();
+  recentViewedList.replaceChildren();
+
+  if (items.length === 0) {
+    recentViewedSection.classList.add('hidden');
+    return;
+  }
+
+  recentViewedSection.classList.remove('hidden');
+  items.forEach((item) => {
+    const link = document.createElement('a');
+    link.className = 'recent-chip-card';
+    link.href = `/trip.html?code=${encodeURIComponent(item.trip_code)}`;
+
+    const top = document.createElement('div');
+    top.className = 'recent-chip-top';
+    const title = document.createElement('span');
+    title.className = 'recent-chip-title';
+    title.textContent = item.title || item.trip_code;
+    const code = document.createElement('span');
+    code.className = 'code-pill';
+    code.textContent = item.trip_code;
+    top.appendChild(title);
+    top.appendChild(code);
+
+    const meta = document.createElement('div');
+    meta.className = 'recent-chip-meta';
+    const spent = document.createElement('span');
+    spent.className = 'recent-chip-spent';
+    spent.textContent = formatVnd(item.total_spent || 0);
+    const detail = document.createElement('span');
+    const timeText = formatDateTime(item.viewed_at);
+    detail.textContent = `${item.member_count || 0} người${timeText ? ` - ${timeText}` : ''}`;
+    meta.appendChild(spent);
+    meta.appendChild(detail);
+
+    link.appendChild(top);
+    link.appendChild(meta);
+    recentViewedList.appendChild(link);
+  });
+}
+
+clearRecentBtn.addEventListener('click', () => {
+  try {
+    localStorage.removeItem(RECENT_VIEWED_KEY);
+  } catch {
+    // Ignore storage errors
+  }
+  renderRecentViewed();
+  showToast('Đã xóa lịch sử xem gần đây.');
+});
+
+// ===== Trips View Cards, Filter & Search =====
+function createStatBox(labelText, valueText, isMoney = false) {
+  const box = document.createElement('div');
+  box.className = 'trip-stat-box';
+  const label = document.createElement('span');
+  label.className = 'trip-stat-label';
+  label.textContent = labelText;
+  const val = document.createElement('span');
+  val.className = `trip-stat-val${isMoney ? ' is-money' : ''}`;
+  val.textContent = valueText;
+  box.appendChild(label);
+  box.appendChild(val);
+  return box;
+}
+
+function createTripSummaryCard(trip) {
+  const card = document.createElement('article');
+  card.className = 'trip-summary-card';
+
+  const summary = trip.summary || {
+    totalSpent: 0,
+    memberCount: 0,
+    itemCount: 0,
+    payerClusterCount: 0,
+    settledCount: 0,
+  };
+
+  const head = document.createElement('div');
+  head.className = 'trip-summary-head';
+
+  const titleRow = document.createElement('div');
+  titleRow.className = 'trip-summary-title-row';
+
+  const title = document.createElement('h3');
+  title.className = 'trip-summary-title';
+  title.textContent = trip.title || 'Cuộc vui chưa đặt tên';
+  const codePill = document.createElement('span');
+  codePill.className = 'code-pill';
+  codePill.textContent = trip.trip_code;
+  titleRow.appendChild(title);
+  titleRow.appendChild(codePill);
+
+  const badgesRow = document.createElement('div');
+  badgesRow.className = 'trip-meta';
+
+  const roleBadge = document.createElement('span');
+  roleBadge.className = `badge ${trip.isOwner ? 'ok' : 'neutral'}`;
+  roleBadge.textContent = trip.isOwner ? 'Chủ phòng' : 'Tham gia';
+  badgesRow.appendChild(roleBadge);
+
+  const permBadge = document.createElement('span');
+  const isEdit = trip.share_permission === 'edit';
+  permBadge.className = `badge ${isEdit ? 'info' : 'neutral'}`;
+  permBadge.textContent = isEdit ? 'Link: Chỉnh sửa' : 'Link: Chỉ xem';
+  badgesRow.appendChild(permBadge);
+
+  head.appendChild(titleRow);
+  head.appendChild(badgesRow);
+
+  const statsStrip = document.createElement('div');
+  statsStrip.className = 'trip-stat-strip';
+  statsStrip.appendChild(createStatBox('Tổng chi tiêu', formatVnd(summary.totalSpent || 0), true));
+  statsStrip.appendChild(createStatBox('Thành viên', String(summary.memberCount || 0)));
+  statsStrip.appendChild(createStatBox('Mặt hàng', String(summary.itemCount || 0)));
+  statsStrip.appendChild(createStatBox('Thanh toán', `${summary.settledCount || 0}/${summary.memberCount || 0}`));
+
+  const foot = document.createElement('div');
+  foot.className = 'trip-summary-foot';
+
+  const timeEl = document.createElement('span');
+  timeEl.className = 'trip-summary-time';
+  const updatedText = formatDateTime(trip.updated_at);
+  timeEl.textContent = updatedText ? `Cập nhật ${updatedText}` : '';
+
+  const actions = document.createElement('div');
+  actions.className = 'trip-summary-actions';
+
+  const openLink = document.createElement('a');
+  openLink.className = 'btn btn-primary btn-sm';
+  openLink.href = `/trip.html?code=${encodeURIComponent(trip.trip_code)}`;
+  openLink.textContent = 'Mở';
+  actions.appendChild(openLink);
+
+  if (trip.isOwner) {
+    const shareBtn = document.createElement('button');
+    shareBtn.type = 'button';
+    shareBtn.className = 'btn btn-sm';
+    shareBtn.textContent = 'Chia sẻ';
+    shareBtn.addEventListener('click', () => openShareModal(trip));
+    actions.appendChild(shareBtn);
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'btn btn-danger-ghost btn-sm';
+    delBtn.textContent = 'Xóa';
+    delBtn.addEventListener('click', () => openDeleteModal(trip));
+    actions.appendChild(delBtn);
+  }
+
+  foot.appendChild(timeEl);
+  foot.appendChild(actions);
+
+  card.appendChild(head);
+  card.appendChild(statsStrip);
+  card.appendChild(foot);
+  return card;
+}
+
+function renderTrips() {
+  const ownedCount = allTrips.filter((t) => t.isOwner).length;
+  const joinedCount = allTrips.filter((t) => !t.isOwner).length;
+  pillCountAll.textContent = String(allTrips.length);
+  pillCountOwned.textContent = String(ownedCount);
+  pillCountJoined.textContent = String(joinedCount);
+
+  const qNorm = normalizeSearch(searchQuery);
+  const filtered = allTrips.filter((trip) => {
+    if (roleFilter === 'owned' && !trip.isOwner) return false;
+    if (roleFilter === 'joined' && trip.isOwner) return false;
+    if (qNorm) {
+      const hay = normalizeSearch(`${trip.title || ''} ${trip.trip_code || ''}`);
+      if (!hay.includes(qNorm)) return false;
+    }
+    return true;
+  });
+
+  tripsGrid.replaceChildren();
+  tripsLoading.classList.add('hidden');
+
+  if (filtered.length === 0) {
+    tripsGrid.classList.add('hidden');
+    tripsEmpty.classList.remove('hidden');
+    if (allTrips.length === 0) {
+      tripsEmpty.textContent = 'Bạn chưa có cuộc vui nào. Bấm "+ Tạo cuộc vui" để bắt đầu.';
+    } else if (roleFilter === 'joined') {
+      tripsEmpty.textContent = 'Chưa có cuộc vui nào của bạn bè mà bạn tham gia.';
+    } else {
+      tripsEmpty.textContent = 'Không tìm thấy cuộc vui phù hợp với bộ lọc hiện tại.';
+    }
+    return;
+  }
+
+  tripsEmpty.classList.add('hidden');
+  tripsGrid.classList.remove('hidden');
+  filtered.forEach((trip) => {
+    tripsGrid.appendChild(createTripSummaryCard(trip));
+  });
+}
+
+roleFilterButtons.forEach((btn) => {
+  btn.addEventListener('click', () => {
+    roleFilter = btn.dataset.roleFilter || 'all';
+    roleFilterButtons.forEach((b) => {
+      b.setAttribute('aria-pressed', String(b === btn));
     });
+    renderTrips();
+  });
+});
+
+tripsSearchInput.addEventListener('input', () => {
+  searchQuery = tripsSearchInput.value;
+  renderTrips();
+});
+
+async function loadTrips() {
+  if (!currentAccount) return;
+  tripsLoading.classList.remove('hidden');
+  tripsGrid.classList.add('hidden');
+  tripsEmpty.classList.add('hidden');
+
+  try {
+    const data = await apiGet('/api/trips');
+    const owned = (Array.isArray(data.owned) ? data.owned : []).map((t) => ({ ...t, isOwner: true }));
+    const recent = (Array.isArray(data.recent) ? data.recent : []).map((t) => ({ ...t, isOwner: false }));
+    allTrips = [...owned, ...recent].sort((a, b) => {
+      const tA = Date.parse(a.updated_at || '') || 0;
+      const tB = Date.parse(b.updated_at || '') || 0;
+      return tB - tA;
+    });
+    tripsLoaded = true;
+    renderTrips();
+  } catch (err) {
+    tripsLoading.classList.add('hidden');
+    showToast(err.message || 'Không thể tải danh sách cuộc vui.', 'error');
+  }
+}
+
+// ===== Create Trip Modal =====
+function setCreatePermission(perm) {
+  createPermission = perm === 'edit' ? 'edit' : 'view';
+  createPermButtons.forEach((btn) => {
+    btn.setAttribute('aria-pressed', String(btn.dataset.createPerm === createPermission));
+  });
+}
+
+createPermButtons.forEach((btn) => {
+  btn.addEventListener('click', () => setCreatePermission(btn.dataset.createPerm));
+});
+
+function openCreateTripModal() {
+  createForm.reset();
+  setCreatePermission('view');
+  openModal(createDialog);
+  tripTitleInput.focus();
+}
+
+heroCreateBtn.addEventListener('click', openCreateTripModal);
+openCreateBtn.addEventListener('click', openCreateTripModal);
+
+createForm.addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const title = tripTitleInput.value.trim();
+  if (!title) return;
+
+  const memberNames = tripMembersInput.value
+    .split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  createSubmitBtn.disabled = true;
+  try {
+    const res = await apiPost('/api/trips', {
+      title,
+      share_permission: createPermission,
+      member_names: memberNames,
+    });
+    closeModal(createDialog);
+    tripsLoaded = false;
+
+    if (activeTab === 'home' && res?.trip?.trip_code) {
+      window.location.href = `/trip.html?code=${encodeURIComponent(res.trip.trip_code)}`;
+      return;
+    }
+
+    showToast('Đã tạo cuộc vui mới.');
+    await loadTrips();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    createSubmitBtn.disabled = false;
   }
 });
 
-// Banks & VietQR preview
+// ===== Share Modal =====
+function syncShareModalUI() {
+  if (!activeShareTrip) return;
+  shareTripName.textContent = activeShareTrip.title || activeShareTrip.trip_code;
+  shareCodeValue.value = activeShareTrip.trip_code;
+  shareLinkValue.value = buildShareLink(activeShareTrip.trip_code);
+  const isEdit = activeShareTrip.share_permission === 'edit';
+  sharePermViewBtn.setAttribute('aria-pressed', String(!isEdit));
+  sharePermEditBtn.setAttribute('aria-pressed', String(isEdit));
+}
+
+function openShareModal(trip) {
+  activeShareTrip = trip;
+  syncShareModalUI();
+  openModal(shareDialog);
+}
+
+async function handlePermissionChange(nextPerm) {
+  if (!activeShareTrip || activeShareTrip.share_permission === nextPerm) return;
+  sharePermViewBtn.disabled = true;
+  sharePermEditBtn.disabled = true;
+  try {
+    const res = await apiPatch(
+      `/api/trips/code/${encodeURIComponent(activeShareTrip.trip_code)}/share`,
+      { share_permission: nextPerm }
+    );
+    activeShareTrip.share_permission = res.share_permission;
+    syncShareModalUI();
+    renderTrips();
+    showToast(
+      res.share_permission === 'edit'
+        ? 'Đã chuyển mã/link sang chế độ Chỉnh sửa.'
+        : 'Đã chuyển mã/link sang chế độ Chỉ xem.'
+    );
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    sharePermViewBtn.disabled = false;
+    sharePermEditBtn.disabled = false;
+  }
+}
+
+sharePermViewBtn.addEventListener('click', () => handlePermissionChange('view'));
+sharePermEditBtn.addEventListener('click', () => handlePermissionChange('edit'));
+
+copyShareCodeBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(shareCodeValue.value);
+    showToast('Đã sao chép mã cuộc vui.');
+  } catch {
+    showToast('Không thể sao chép.', 'error');
+  }
+});
+
+copyShareLinkBtn.addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(shareLinkValue.value);
+    showToast('Đã sao chép liên kết chia sẻ.');
+  } catch {
+    showToast('Không thể sao chép.', 'error');
+  }
+});
+
+regenCodeBtn.addEventListener('click', async () => {
+  if (!activeShareTrip) return;
+  regenCodeBtn.disabled = true;
+  try {
+    const res = await apiPost(
+      `/api/trips/code/${encodeURIComponent(activeShareTrip.trip_code)}/regenerate-code`
+    );
+    activeShareTrip.trip_code = res.trip_code;
+    syncShareModalUI();
+    showToast(`Đã đổi sang mã mới: ${res.trip_code}`);
+    await loadTrips();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    regenCodeBtn.disabled = false;
+  }
+});
+
+// ===== Delete Trip Modal =====
+function openDeleteModal(trip) {
+  pendingDeleteTrip = trip;
+  deleteTripName.textContent = `"${trip.title}" (${trip.trip_code})`;
+  openModal(deleteDialog);
+}
+
+confirmDeleteBtn.addEventListener('click', async () => {
+  if (!pendingDeleteTrip) return;
+  confirmDeleteBtn.disabled = true;
+  try {
+    await apiDelete(`/api/trips/code/${encodeURIComponent(pendingDeleteTrip.trip_code)}`);
+    closeModal(deleteDialog);
+    pendingDeleteTrip = null;
+    showToast('Đã xóa cuộc vui.');
+    await loadTrips();
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    confirmDeleteBtn.disabled = false;
+  }
+});
+
+// ===== Banks & Profile / Settings =====
 function populateBanks() {
   VIETNAM_BANKS.forEach((bank) => {
     const option = document.createElement('option');
@@ -221,7 +740,6 @@ function fillProfileForm(account) {
   updateQrPreview();
 }
 
-// Header rendering (hover/click dropdown with Profile, Settings, red Logout)
 function openProfileModal() {
   if (currentAccount) fillProfileForm(currentAccount);
   openModal(profileDialog);
@@ -266,6 +784,8 @@ function renderHeader(account) {
     onLogout: async () => {
       try {
         await apiPost('/api/auth/logout');
+        tripsLoaded = false;
+        allTrips = [];
         showToast('Đã đăng xuất.');
         await loadAuthState();
       } catch (err) {
@@ -277,261 +797,34 @@ function renderHeader(account) {
   });
 }
 
-// Trip cards rendering
-function createTripCard(trip, isOwner) {
-  const card = document.createElement('article');
-  card.className = 'trip-card';
-
-  const main = document.createElement('div');
-  main.className = 'trip-card-main';
-
-  const title = document.createElement('h3');
-  title.className = 'trip-card-title';
-  title.textContent = trip.title || 'Cuộc vui chưa đặt tên';
-  main.appendChild(title);
-
-  const meta = document.createElement('div');
-  meta.className = 'trip-meta';
-
-  const codePill = document.createElement('span');
-  codePill.className = 'code-pill';
-  codePill.textContent = trip.trip_code;
-  meta.appendChild(codePill);
-
-  const permBadge = document.createElement('span');
-  const isEdit = trip.share_permission === 'edit';
-  permBadge.className = `badge ${isEdit ? 'info' : 'neutral'}`;
-  permBadge.textContent = isEdit ? 'Chỉnh sửa' : 'Chỉ xem';
-  meta.appendChild(permBadge);
-
-  const updatedText = formatDateTime(trip.updated_at);
-  if (updatedText) {
-    const timeEl = document.createElement('span');
-    timeEl.textContent = updatedText;
-    meta.appendChild(timeEl);
-  }
-
-  main.appendChild(meta);
-
-  const actions = document.createElement('div');
-  actions.className = 'trip-card-actions';
-
-  const openLink = document.createElement('a');
-  openLink.className = 'btn btn-primary btn-sm';
-  openLink.href = `/trip.html?code=${encodeURIComponent(trip.trip_code)}`;
-  openLink.textContent = 'Mở';
-  actions.appendChild(openLink);
-
-  if (isOwner) {
-    const shareBtn = document.createElement('button');
-    shareBtn.type = 'button';
-    shareBtn.className = 'btn btn-sm';
-    shareBtn.textContent = 'Chia sẻ';
-    shareBtn.addEventListener('click', () => openShareModal(trip));
-    actions.appendChild(shareBtn);
-
-    const deleteBtn = document.createElement('button');
-    deleteBtn.type = 'button';
-    deleteBtn.className = 'btn btn-danger-ghost btn-sm';
-    deleteBtn.textContent = 'Xóa';
-    deleteBtn.addEventListener('click', () => openDeleteModal(trip));
-    actions.appendChild(deleteBtn);
-  }
-
-  card.appendChild(main);
-  card.appendChild(actions);
-  return card;
-}
-
-function renderTripList(container, trips, isOwner, emptyMessage) {
-  container.replaceChildren();
-  if (!trips || trips.length === 0) {
-    const empty = document.createElement('div');
-    empty.className = 'empty-state';
-    empty.textContent = emptyMessage;
-    container.appendChild(empty);
-    return;
-  }
-  trips.forEach((trip) => {
-    container.appendChild(createTripCard(trip, isOwner));
-  });
-}
-
-async function loadTrips() {
-  if (!currentAccount) return;
-  try {
-    const data = await apiGet('/api/trips');
-    const owned = Array.isArray(data.owned) ? data.owned : [];
-    const recent = Array.isArray(data.recent) ? data.recent : [];
-    countOwned.textContent = String(owned.length);
-    countRecent.textContent = String(recent.length);
-    renderTripList(
-      ownedList,
-      owned,
-      true,
-      'Bạn chưa tạo cuộc vui nào. Bấm "+ Tạo cuộc vui" để bắt đầu.'
-    );
-    renderTripList(
-      recentList,
-      recent,
-      false,
-      'Chưa có cuộc vui nào của bạn bè mà bạn tham gia.'
-    );
-  } catch (err) {
-    showToast(err.message, 'error');
-  }
-}
-
-// Create Trip Modal
-function setCreatePermission(perm) {
-  createPermission = perm === 'edit' ? 'edit' : 'view';
-  createPermButtons.forEach((btn) => {
-    btn.setAttribute('aria-pressed', String(btn.dataset.createPerm === createPermission));
-  });
-}
-
-createPermButtons.forEach((btn) => {
-  btn.addEventListener('click', () => setCreatePermission(btn.dataset.createPerm));
-});
-
-openCreateBtn.addEventListener('click', () => {
-  createForm.reset();
-  setCreatePermission('view');
-  openModal(createDialog);
-  tripTitleInput.focus();
-});
-
-createForm.addEventListener('submit', async (event) => {
+profileForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const title = tripTitleInput.value.trim();
-  if (!title) return;
-
-  const memberNames = tripMembersInput.value
-    .split(',')
-    .map((s) => s.trim())
-    .filter(Boolean);
-
-  createSubmitBtn.disabled = true;
+  saveProfileBtn.disabled = true;
   try {
-    await apiPost('/api/trips', {
-      title,
-      share_permission: createPermission,
-      member_names: memberNames,
+    const res = await apiPut('/api/auth/profile', {
+      display_name: displayNameInput.value.trim(),
+      bank_bin: bankBinSelect.value,
+      bank_account: bankAccountInput.value.trim(),
+      bank_owner: bankOwnerInput.value.trim().toUpperCase(),
     });
-    closeModal(createDialog);
-    showToast('Đã tạo cuộc vui mới.');
-    await loadTrips();
+    currentAccount = res.account;
+    fillProfileForm(res.account);
+    renderHeader(res.account);
+    tripsGreeting.textContent = `Xin chào, ${res.account.display_name || res.account.email}`;
+    showToast('Đã lưu hồ sơ & ngân hàng VietQR.');
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
-    createSubmitBtn.disabled = false;
+    saveProfileBtn.disabled = false;
   }
 });
 
-// Share Modal
-function syncShareModalUI() {
-  if (!activeShareTrip) return;
-  shareTripName.textContent = activeShareTrip.title || activeShareTrip.trip_code;
-  shareCodeValue.value = activeShareTrip.trip_code;
-  shareLinkValue.value = buildShareLink(activeShareTrip.trip_code);
-  const isEdit = activeShareTrip.share_permission === 'edit';
-  sharePermViewBtn.setAttribute('aria-pressed', String(!isEdit));
-  sharePermEditBtn.setAttribute('aria-pressed', String(isEdit));
-}
-
-function openShareModal(trip) {
-  activeShareTrip = { ...trip };
-  syncShareModalUI();
-  openModal(shareDialog);
-}
-
-async function handleSharePermissionChange(nextPerm) {
-  if (!activeShareTrip || activeShareTrip.share_permission === nextPerm) return;
-  sharePermViewBtn.disabled = true;
-  sharePermEditBtn.disabled = true;
-  try {
-    const res = await apiPatch(`/api/trips/code/${encodeURIComponent(activeShareTrip.trip_code)}/share`, {
-      share_permission: nextPerm,
-    });
-    activeShareTrip.share_permission = res.share_permission;
-    syncShareModalUI();
-    showToast(
-      res.share_permission === 'edit'
-        ? 'Đã chuyển mã/link sang chế độ Chỉnh sửa.'
-        : 'Đã chuyển mã/link sang chế độ Chỉ xem.'
-    );
-    await loadTrips();
-  } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    sharePermViewBtn.disabled = false;
-    sharePermEditBtn.disabled = false;
-  }
-}
-
-sharePermViewBtn.addEventListener('click', () => handleSharePermissionChange('view'));
-sharePermEditBtn.addEventListener('click', () => handleSharePermissionChange('edit'));
-
-copyShareCodeBtn.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(shareCodeValue.value);
-    showToast('Đã sao chép mã cuộc vui.');
-  } catch {
-    showToast('Không thể sao chép.', 'error');
-  }
+[bankBinSelect, bankAccountInput, bankOwnerInput].forEach((el) => {
+  el.addEventListener('input', updateQrPreview);
+  el.addEventListener('change', updateQrPreview);
 });
 
-copyShareLinkBtn.addEventListener('click', async () => {
-  try {
-    await navigator.clipboard.writeText(shareLinkValue.value);
-    showToast('Đã sao chép liên kết chia sẻ.');
-  } catch {
-    showToast('Không thể sao chép.', 'error');
-  }
-});
-
-regenCodeBtn.addEventListener('click', async () => {
-  if (!activeShareTrip) return;
-  regenCodeBtn.disabled = true;
-  try {
-    const res = await apiPost(
-      `/api/trips/code/${encodeURIComponent(activeShareTrip.trip_code)}/regenerate-code`
-    );
-    activeShareTrip.trip_code = res.trip_code;
-    syncShareModalUI();
-    showToast(`Đã đổi sang mã mới: ${res.trip_code}`);
-    await loadTrips();
-  } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    regenCodeBtn.disabled = false;
-  }
-});
-
-// Delete Trip Modal
-function openDeleteModal(trip) {
-  pendingDeleteTrip = trip;
-  deleteTripName.textContent = `"${trip.title}" (${trip.trip_code})`;
-  openModal(deleteDialog);
-}
-
-confirmDeleteBtn.addEventListener('click', async () => {
-  if (!pendingDeleteTrip) return;
-  confirmDeleteBtn.disabled = true;
-  try {
-    await apiDelete(`/api/trips/code/${encodeURIComponent(pendingDeleteTrip.trip_code)}`);
-    closeModal(deleteDialog);
-    pendingDeleteTrip = null;
-    showToast('Đã xóa cuộc vui.');
-    await loadTrips();
-  } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    confirmDeleteBtn.disabled = false;
-  }
-});
-
-// Join by code (no login required)
+// ===== Join by code (no login required) =====
 joinCodeInput.addEventListener('input', () => {
   joinCodeInput.value = joinCodeInput.value.replace(/\s+/g, '').toUpperCase();
   joinError.classList.add('hidden');
@@ -559,36 +852,7 @@ joinForm.addEventListener('submit', async (event) => {
   }
 });
 
-// Profile dialog form
-
-profileForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
-  saveProfileBtn.disabled = true;
-  try {
-    const res = await apiPut('/api/auth/profile', {
-      display_name: displayNameInput.value.trim(),
-      bank_bin: bankBinSelect.value,
-      bank_account: bankAccountInput.value.trim(),
-      bank_owner: bankOwnerInput.value.trim().toUpperCase(),
-    });
-    currentAccount = res.account;
-    fillProfileForm(res.account);
-    renderHeader(res.account);
-    workspaceGreeting.textContent = `Xin chào, ${res.account.display_name || res.account.email}`;
-    showToast('Đã lưu hồ sơ ngân hàng VietQR.');
-  } catch (err) {
-    showToast(err.message, 'error');
-  } finally {
-    saveProfileBtn.disabled = false;
-  }
-});
-
-[bankBinSelect, bankAccountInput, bankOwnerInput].forEach((el) => {
-  el.addEventListener('input', updateQrPreview);
-  el.addEventListener('change', updateQrPreview);
-});
-
-// Auth & Error Banner
+// ===== Auth & Health =====
 function showAuthErrorFromUrl() {
   const params = new URLSearchParams(window.location.search);
   const errCode = params.get('auth_error');
@@ -607,14 +871,20 @@ async function loadAuthState() {
       oauthRedirectUriEl.textContent = data.oauthRedirectUri;
     }
     currentAccount = data.authenticated ? data.account : null;
+    authResolved = true;
     renderHeader(currentAccount);
 
     if (currentAccount) {
-      guestJoinHint.classList.add('hidden');
-      workspaceSection.classList.remove('hidden');
-      workspaceGreeting.textContent = `Xin chào, ${currentAccount.display_name || currentAccount.email}`;
+      heroGuestCta.classList.add('hidden');
+      heroAuthCta.classList.remove('hidden');
+      tripsGuestCard.classList.add('hidden');
+      tripsAuthArea.classList.remove('hidden');
+      tripsGreeting.textContent = `Xin chào, ${currentAccount.display_name || currentAccount.email}`;
       fillProfileForm(currentAccount);
-      await loadTrips();
+
+      if (activeTab === 'trips' && !tripsLoaded) {
+        await loadTrips();
+      }
 
       const params = new URLSearchParams(window.location.search);
       const openTarget = params.get('open');
@@ -626,19 +896,23 @@ async function loadAuthState() {
         else openSettingsModal();
       }
     } else {
-      workspaceSection.classList.add('hidden');
-      guestJoinHint.classList.remove('hidden');
+      heroAuthCta.classList.add('hidden');
+      heroGuestCta.classList.remove('hidden');
+      tripsAuthArea.classList.add('hidden');
+      tripsGuestCard.classList.remove('hidden');
     }
   } catch (err) {
     currentAccount = null;
+    authResolved = true;
     renderHeader(null);
-    workspaceSection.classList.add('hidden');
-    guestJoinHint.classList.remove('hidden');
+    heroAuthCta.classList.add('hidden');
+    heroGuestCta.classList.remove('hidden');
+    tripsAuthArea.classList.add('hidden');
+    tripsGuestCard.classList.remove('hidden');
     showToast(err.message, 'error');
   }
 }
 
-// Health check
 function createStatusRow(label, badgeText, badgeClass, detailText) {
   const row = document.createElement('div');
   row.className = 'row';
@@ -738,7 +1012,10 @@ copyBtn.addEventListener('click', async () => {
 
 refreshBtn.addEventListener('click', loadHealth);
 
+// Init
 populateBanks();
 showAuthErrorFromUrl();
+renderRecentViewed();
+switchTab(getTabFromUrl(), { pushUrl: false, animateIndicator: false });
 loadAuthState();
 loadHealth();

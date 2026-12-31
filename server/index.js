@@ -26,6 +26,7 @@ app.use(
   })
 );
 
+app.get('/trips.html', (_req, res) => res.redirect('/?tab=trips'));
 app.use(express.static(path.join(ROOT_DIR, 'public')));
 app.use('/api', attachAccount);
 app.use('/api/auth', authRouter);
