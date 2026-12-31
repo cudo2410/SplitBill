@@ -6,6 +6,8 @@ import { config } from '../config.js';
 import { requireAuth } from '../middleware/auth.js';
 import {
   findOrCreateGoogleAccount,
+  registerPasswordAccount,
+  authenticatePasswordAccount,
   toPublicAccount,
   updateAccountProfile,
 } from '../services/accounts.js';
@@ -72,14 +74,14 @@ router.get('/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
 
   if (error) {
-    return res.redirect('/?auth_error=oauth_denied');
+    return res.redirect('/login.html?auth_error=oauth_denied');
   }
 
   const expectedState = req.session?.oauthState;
   delete req.session.oauthState;
 
   if (!code || !state || !expectedState || String(state) !== String(expectedState)) {
-    return res.redirect('/?auth_error=invalid_state');
+    return res.redirect('/login.html?auth_error=invalid_state');
   }
 
   try {
@@ -92,7 +94,7 @@ router.get('/google/callback', async (req, res) => {
     const { email, name, picture } = userInfoRes.data || {};
 
     if (!email) {
-      return res.redirect('/?auth_error=missing_email');
+      return res.redirect('/login.html?auth_error=missing_email');
     }
 
     const account = await findOrCreateGoogleAccount({
@@ -109,7 +111,49 @@ router.get('/google/callback', async (req, res) => {
     return res.redirect(isSafeReturnTo(returnTo) ? returnTo : '/');
   } catch (err) {
     console.error('Google OAuth callback error:', err?.message || err);
-    return res.redirect('/?auth_error=callback_failed');
+    return res.redirect('/login.html?auth_error=callback_failed');
+  }
+});
+
+router.post('/register', async (req, res, next) => {
+  try {
+    const { display_name, email, password, confirm_password, returnTo } = req.body || {};
+    if (confirm_password !== undefined && String(password || '') !== String(confirm_password || '')) {
+      return res.status(400).json({ error: 'Mật khẩu xác nhận không khớp.' });
+    }
+
+    const account = await registerPasswordAccount({
+      displayName: display_name,
+      email,
+      password,
+    });
+
+    req.session.accountId = account.account_id;
+
+    return res.status(201).json({
+      ok: true,
+      account: toPublicAccount(account),
+      redirectTo: isSafeReturnTo(returnTo) ? returnTo : '/',
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.post('/login', async (req, res, next) => {
+  try {
+    const { email, password, returnTo } = req.body || {};
+    const account = await authenticatePasswordAccount({ email, password });
+
+    req.session.accountId = account.account_id;
+
+    return res.json({
+      ok: true,
+      account: toPublicAccount(account),
+      redirectTo: isSafeReturnTo(returnTo) ? returnTo : '/',
+    });
+  } catch (err) {
+    return next(err);
   }
 });
 

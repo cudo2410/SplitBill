@@ -17,6 +17,7 @@ export const ACCOUNTS_HEADERS = [
   'friends_json',
   'groups_json',
   'created_at',
+  'password_hash',
 ];
 
 export const TRIP_INDEX_HEADERS = [
@@ -65,74 +66,135 @@ export function columnNumberToLetter(n) {
   return result;
 }
 
-export async function ensureSheetTab(tabName, headers) {
-  const spreadsheetId = assertSpreadsheetId();
-  const sheets = getSheetsClient();
+const TABLE_CACHE_TTL_MS = 30_000;
+const ensuredTabs = new Map();
+const ensuringPromises = new Map();
+const tableCache = new Map();
 
-  const meta = await sheets.spreadsheets.get({
-    spreadsheetId,
-    fields: 'sheets.properties(sheetId,title)',
-  });
+export function invalidateTableCache(tabName) {
+  if (tabName) {
+    tableCache.delete(tabName);
+  } else {
+    tableCache.clear();
+  }
+}
 
-  const existing = (meta.data.sheets || []).find((s) => s.properties?.title === tabName);
-  let sheetId = existing?.properties?.sheetId;
+export async function ensureSheetTab(tabName, headers, { force = false } = {}) {
+  if (!force && ensuredTabs.has(tabName)) {
+    return { tabName, sheetId: ensuredTabs.get(tabName) };
+  }
+  if (!force && ensuringPromises.has(tabName)) {
+    return ensuringPromises.get(tabName);
+  }
 
-  if (!existing) {
-    const addRes = await sheets.spreadsheets.batchUpdate({
+  const work = (async () => {
+    const spreadsheetId = assertSpreadsheetId();
+    const sheets = getSheetsClient();
+
+    const meta = await sheets.spreadsheets.get({
       spreadsheetId,
-      requestBody: {
-        requests: [
-          {
-            addSheet: {
-              properties: {
-                title: tabName,
-                gridProperties: {
-                  frozenRowCount: 1,
+      fields: 'sheets.properties(sheetId,title)',
+    });
+
+    const existing = (meta.data.sheets || []).find((s) => s.properties?.title === tabName);
+    let sheetId = existing?.properties?.sheetId;
+
+    if (!existing) {
+      const addRes = await sheets.spreadsheets.batchUpdate({
+        spreadsheetId,
+        requestBody: {
+          requests: [
+            {
+              addSheet: {
+                properties: {
+                  title: tabName,
+                  gridProperties: {
+                    frozenRowCount: 1,
+                  },
                 },
               },
             },
-          },
-        ],
-      },
-    });
-    sheetId = addRes.data.replies?.[0]?.addSheet?.properties?.sheetId;
-  }
-
-  if (Array.isArray(headers) && headers.length > 0) {
-    const lastCol = columnNumberToLetter(headers.length);
-    const headerRange = `${quoteSheetName(tabName)}!A1:${lastCol}1`;
-    const headerRes = await sheets.spreadsheets.values.get({
-      spreadsheetId,
-      range: headerRange,
-    });
-    const currentRow = headerRes.data.values?.[0] || [];
-    const isEmpty = currentRow.length === 0 || currentRow.every((cell) => String(cell ?? '').trim() === '');
-
-    if (isEmpty) {
-      await sheets.spreadsheets.values.update({
-        spreadsheetId,
-        range: headerRange,
-        valueInputOption: 'RAW',
-        requestBody: {
-          values: [headers],
+          ],
         },
       });
+      sheetId = addRes.data.replies?.[0]?.addSheet?.properties?.sheetId;
+    }
+
+    if (Array.isArray(headers) && headers.length > 0) {
+      const lastCol = columnNumberToLetter(headers.length);
+      const headerRange = `${quoteSheetName(tabName)}!A1:${lastCol}1`;
+      const headerRes = await sheets.spreadsheets.values.get({
+        spreadsheetId,
+        range: headerRange,
+      });
+      const currentRow = headerRes.data.values?.[0] || [];
+      const isEmpty = currentRow.length === 0 || currentRow.every((cell) => String(cell ?? '').trim() === '');
+
+      if (isEmpty) {
+        await sheets.spreadsheets.values.update({
+          spreadsheetId,
+          range: headerRange,
+          valueInputOption: 'RAW',
+          requestBody: {
+            values: [headers],
+          },
+        });
+      } else if (currentRow.length < headers.length) {
+        const existingNames = new Set(currentRow.map((cell) => String(cell ?? '').trim()));
+        const merged = [...currentRow];
+        let added = false;
+        for (let i = currentRow.length; i < headers.length; i += 1) {
+          const expected = headers[i];
+          merged.push(existingNames.has(expected) ? '' : expected);
+          added = true;
+        }
+        if (added) {
+          const mergedLastCol = columnNumberToLetter(merged.length);
+          await sheets.spreadsheets.values.update({
+            spreadsheetId,
+            range: `${quoteSheetName(tabName)}!A1:${mergedLastCol}1`,
+            valueInputOption: 'RAW',
+            requestBody: {
+              values: [merged],
+            },
+          });
+        }
+      }
+    }
+
+    ensuredTabs.set(tabName, sheetId);
+    return { tabName, sheetId };
+  })();
+
+  ensuringPromises.set(tabName, work);
+  try {
+    return await work;
+  } finally {
+    ensuringPromises.delete(tabName);
+  }
+}
+
+export async function ensureCoreSheets({ force = false } = {}) {
+  await ensureSheetTab(ACCOUNTS_TAB, ACCOUNTS_HEADERS, { force });
+  await ensureSheetTab(TRIP_INDEX_TAB, TRIP_INDEX_HEADERS, { force });
+}
+
+export async function ensureAccountTab(tabName, { force = false } = {}) {
+  return ensureSheetTab(tabName, ACCOUNT_TRIPS_HEADERS, { force });
+}
+
+function cloneRows(rows) {
+  return rows.map((row) => ({ ...row }));
+}
+
+export async function readTable(tabName, { bypassCache = false } = {}) {
+  if (!bypassCache) {
+    const cached = tableCache.get(tabName);
+    if (cached && cached.expiresAt > Date.now()) {
+      return cloneRows(cached.rows);
     }
   }
 
-  return { tabName, sheetId };
-}
-
-export async function ensureCoreSheets() {
-  await ensureSheetTab(ACCOUNTS_TAB, ACCOUNTS_HEADERS);
-  await ensureSheetTab(TRIP_INDEX_TAB, TRIP_INDEX_HEADERS);
-}
-
-export async function ensureAccountTab(tabName) {
-  return ensureSheetTab(tabName, ACCOUNT_TRIPS_HEADERS);
-}
-
-export async function readTable(tabName) {
   const spreadsheetId = assertSpreadsheetId();
   const sheets = getSheetsClient();
 
@@ -142,7 +204,10 @@ export async function readTable(tabName) {
   });
 
   const values = res.data.values || [];
-  if (values.length <= 1) return [];
+  if (values.length <= 1) {
+    tableCache.set(tabName, { rows: [], expiresAt: Date.now() + TABLE_CACHE_TTL_MS });
+    return [];
+  }
 
   const headers = values[0].map((h) => String(h ?? '').trim());
   const rows = [];
@@ -160,7 +225,8 @@ export async function readTable(tabName) {
     rows.push(rowObj);
   }
 
-  return rows;
+  tableCache.set(tabName, { rows, expiresAt: Date.now() + TABLE_CACHE_TTL_MS });
+  return cloneRows(rows);
 }
 
 function serializeCellValue(value) {
@@ -175,7 +241,7 @@ export async function appendRow(tabName, headers, rowObj) {
   const values = headers.map((header) => serializeCellValue(rowObj?.[header]));
   const lastCol = columnNumberToLetter(headers.length);
 
-  return sheets.spreadsheets.values.append({
+  const res = await sheets.spreadsheets.values.append({
     spreadsheetId,
     range: `${quoteSheetName(tabName)}!A:${lastCol}`,
     valueInputOption: 'RAW',
@@ -184,6 +250,8 @@ export async function appendRow(tabName, headers, rowObj) {
       values: [values],
     },
   });
+  invalidateTableCache(tabName);
+  return res;
 }
 
 export async function updateRow(tabName, rowIndex, headers, rowObj) {
@@ -192,7 +260,7 @@ export async function updateRow(tabName, rowIndex, headers, rowObj) {
   const values = headers.map((header) => serializeCellValue(rowObj?.[header]));
   const lastCol = columnNumberToLetter(headers.length);
 
-  return sheets.spreadsheets.values.update({
+  const res = await sheets.spreadsheets.values.update({
     spreadsheetId,
     range: `${quoteSheetName(tabName)}!A${rowIndex}:${lastCol}${rowIndex}`,
     valueInputOption: 'RAW',
@@ -200,6 +268,8 @@ export async function updateRow(tabName, rowIndex, headers, rowObj) {
       values: [values],
     },
   });
+  invalidateTableCache(tabName);
+  return res;
 }
 
 export async function deleteRow(tabName, rowIndex) {
@@ -219,7 +289,7 @@ export async function deleteRow(tabName, rowIndex) {
     throw new Error(`Không tìm thấy tab "${tabName}" trong Google Sheet.`);
   }
 
-  return sheets.spreadsheets.batchUpdate({
+  const res = await sheets.spreadsheets.batchUpdate({
     spreadsheetId,
     requestBody: {
       requests: [
@@ -236,6 +306,8 @@ export async function deleteRow(tabName, rowIndex) {
       ],
     },
   });
+  invalidateTableCache(tabName);
+  return res;
 }
 
 export async function checkSheetsHealth() {
@@ -248,7 +320,7 @@ export async function checkSheetsHealth() {
   }
 
   try {
-    await ensureCoreSheets();
+    await ensureCoreSheets({ force: true });
     const sheets = getSheetsClient();
     const meta = await sheets.spreadsheets.get({
       spreadsheetId: config.spreadsheetId,

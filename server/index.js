@@ -26,10 +26,10 @@ app.use(
   })
 );
 
-app.use(attachAccount);
+app.use(express.static(path.join(ROOT_DIR, 'public')));
+app.use('/api', attachAccount);
 app.use('/api/auth', authRouter);
 app.use('/api/trips', tripsRouter);
-app.use(express.static(path.join(ROOT_DIR, 'public')));
 
 app.get('/api/health', async (_req, res) => {
   const [sheets, drive] = await Promise.all([

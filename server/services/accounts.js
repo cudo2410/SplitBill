@@ -10,6 +10,36 @@ import {
 } from './sheets.js';
 import { ensureAccountFolder } from './drive.js';
 
+const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function createHttpError(message, status = 400) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
+export function hashPassword(password) {
+  const salt = crypto.randomBytes(16).toString('hex');
+  const derived = crypto.scryptSync(String(password), salt, 64).toString('hex');
+  return `scrypt$${salt}$${derived}`;
+}
+
+export function verifyPassword(password, storedHash) {
+  const raw = String(storedHash || '');
+  const parts = raw.split('$');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  const [, salt, hashHex] = parts;
+  if (!salt || !hashHex) return false;
+  try {
+    const expected = Buffer.from(hashHex, 'hex');
+    const actual = crypto.scryptSync(String(password), salt, expected.length);
+    if (expected.length !== actual.length) return false;
+    return crypto.timingSafeEqual(expected, actual);
+  } catch {
+    return false;
+  }
+}
+
 function parseJsonSafe(value, fallback) {
   if (value === undefined || value === null || value === '') return fallback;
   if (typeof value === 'object') return value;
@@ -44,6 +74,7 @@ function normalizeAccountRow(row) {
     friends: parseJsonSafe(row.friends_json, []),
     groups: parseJsonSafe(row.groups_json, []),
     created_at: String(row.created_at || '').trim(),
+    password_hash: String(row.password_hash || '').trim(),
   };
 }
 
@@ -61,13 +92,17 @@ function toSheetRecord(account) {
     friends_json: JSON.stringify(Array.isArray(account.friends) ? account.friends : []),
     groups_json: JSON.stringify(Array.isArray(account.groups) ? account.groups : []),
     created_at: account.created_at,
+    password_hash: account.password_hash || '',
   };
 }
 
 export function toPublicAccount(account) {
   if (!account) return null;
-  const { _rowIndex, ...rest } = account;
-  return rest;
+  const { _rowIndex, password_hash, ...rest } = account;
+  return {
+    ...rest,
+    has_password: Boolean(password_hash),
+  };
 }
 
 export async function findAccountById(accountId) {
@@ -154,10 +189,87 @@ export async function findOrCreateGoogleAccount({ email, displayName, avatarUrl 
     friends: [],
     groups: [],
     created_at: new Date().toISOString(),
+    password_hash: '',
   };
 
   await appendRow(ACCOUNTS_TAB, ACCOUNTS_HEADERS, toSheetRecord(newAccount));
   return (await findAccountById(accountId)) || newAccount;
+}
+
+export async function registerPasswordAccount({ displayName, email, password }) {
+  const cleanName = String(displayName || '').trim();
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const rawPassword = String(password || '');
+
+  if (!cleanName) {
+    throw createHttpError('Vui lòng nhập tên người dùng.', 400);
+  }
+  if (!EMAIL_REGEX.test(normalizedEmail)) {
+    throw createHttpError('Địa chỉ email không hợp lệ.', 400);
+  }
+  if (rawPassword.length < 6) {
+    throw createHttpError('Mật khẩu phải có ít nhất 6 ký tự.', 400);
+  }
+
+  await ensureCoreSheets();
+  const existing = await findAccountByEmail(normalizedEmail);
+  if (existing) {
+    if (!existing.password_hash) {
+      throw createHttpError(
+        'Email này đã được tạo bằng Google. Vui lòng quay lại và bấm Tiếp tục với Google.',
+        409
+      );
+    }
+    throw createHttpError('Email này đã được đăng ký. Vui lòng đăng nhập.', 409);
+  }
+
+  const accountId = `acc_${crypto.randomBytes(4).toString('hex')}`;
+  const sheetTabName = accountId;
+  await ensureAccountTab(sheetTabName);
+
+  const folder = await ensureAccountFolder(`${sanitizeFolderPart(cleanName)} (${accountId})`);
+
+  const newAccount = {
+    account_id: accountId,
+    email: normalizedEmail,
+    display_name: cleanName,
+    avatar_url: '',
+    bank_bin: '',
+    bank_account: '',
+    bank_owner: '',
+    drive_folder_id: folder.id,
+    sheet_tab_name: sheetTabName,
+    friends: [],
+    groups: [],
+    created_at: new Date().toISOString(),
+    password_hash: hashPassword(rawPassword),
+  };
+
+  await appendRow(ACCOUNTS_TAB, ACCOUNTS_HEADERS, toSheetRecord(newAccount));
+  return (await findAccountById(accountId)) || newAccount;
+}
+
+export async function authenticatePasswordAccount({ email, password }) {
+  const normalizedEmail = String(email || '').trim().toLowerCase();
+  const rawPassword = String(password || '');
+
+  if (!normalizedEmail || !rawPassword) {
+    throw createHttpError('Vui lòng nhập đầy đủ email và mật khẩu.', 400);
+  }
+
+  await ensureCoreSheets();
+  const existing = await findAccountByEmail(normalizedEmail);
+  if (!existing) {
+    throw createHttpError('Email hoặc mật khẩu không đúng.', 401);
+  }
+  if (!existing.password_hash) {
+    throw createHttpError('Tài khoản này đăng nhập bằng Google. Vui lòng bấm Tiếp tục với Google.', 401);
+  }
+  if (!verifyPassword(rawPassword, existing.password_hash)) {
+    throw createHttpError('Email hoặc mật khẩu không đúng.', 401);
+  }
+
+  return existing;
 }
 
 export async function updateAccountProfile(
