@@ -215,32 +215,41 @@ export function simplifyDebts(memberSummaries = []) {
   creditors.sort((a, b) => b.remaining - a.remaining);
   debtors.sort((a, b) => b.remaining - a.remaining);
 
+  if (creditors.length === 0 || debtors.length === 0) {
+    return [];
+  }
+
+  const hub = creditors[0];
   const transfers = [];
-  let ci = 0;
-  let di = 0;
 
-  while (ci < creditors.length && di < debtors.length) {
-    const creditor = creditors[ci];
-    const debtor = debtors[di];
-    const rawAmount = Math.min(creditor.remaining, debtor.remaining);
-    const roundedAmount = Math.round(rawAmount);
-
+  // Phase 1: Every debtor transfers 100% of their debt once to the highest creditor (hub).
+  for (const debtor of debtors) {
+    const roundedAmount = Math.round(debtor.remaining);
     if (roundedAmount >= 1) {
       transfers.push({
         fromId: debtor.id,
         fromName: debtor.name,
+        toId: hub.id,
+        toName: hub.name,
+        amount: roundedAmount,
+        toBank: { ...hub.bank },
+      });
+    }
+  }
+
+  // Phase 2: The hub redistributes each remaining creditor's positive balance once.
+  for (const creditor of creditors.slice(1)) {
+    const roundedAmount = Math.round(creditor.remaining);
+    if (roundedAmount >= 1) {
+      transfers.push({
+        fromId: hub.id,
+        fromName: hub.name,
         toId: creditor.id,
         toName: creditor.name,
         amount: roundedAmount,
         toBank: { ...creditor.bank },
       });
     }
-
-    creditor.remaining -= rawAmount;
-    debtor.remaining -= rawAmount;
-
-    if (creditor.remaining <= 0.5) ci += 1;
-    if (debtor.remaining <= 0.5) di += 1;
   }
 
   return transfers;

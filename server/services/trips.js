@@ -434,6 +434,49 @@ export async function updateTripPermission(tripBundle, sharePermission) {
   };
 }
 
+export async function updateTripTitle(tripBundle, title) {
+  const cleanTitle = String(title || '').replace(/\s+/g, ' ').trim();
+  if (!cleanTitle) {
+    throw createHttpError('Tên cuộc vui không được để trống.', 400);
+  }
+  if (cleanTitle.length > 120) {
+    throw createHttpError('Tên cuộc vui tối đa 120 ký tự.', 400);
+  }
+
+  const now = new Date().toISOString();
+  const updatedRecord = {
+    ...tripBundle.record,
+    title: cleanTitle,
+    updated_at: now,
+    data_json: JSON.stringify(tripBundle.data),
+  };
+
+  const updatedIndex = {
+    ...tripBundle.index,
+    title: cleanTitle,
+    updated_at: now,
+  };
+
+  await updateRow(
+    tripBundle.index.owner_tab_name,
+    tripBundle.record._rowIndex,
+    ACCOUNT_TRIPS_HEADERS,
+    toAccountTripSheetRecord(updatedRecord)
+  );
+  await updateRow(
+    TRIP_INDEX_TAB,
+    tripBundle.index._rowIndex,
+    TRIP_INDEX_HEADERS,
+    toIndexSheetRecord(updatedIndex)
+  );
+
+  return {
+    ...tripBundle,
+    record: { ...tripBundle.record, title: cleanTitle, updated_at: now },
+    index: updatedIndex,
+  };
+}
+
 export async function regenerateTripCode(tripBundle) {
   await ensureCoreSheets();
   const indexRows = await readTable(TRIP_INDEX_TAB);

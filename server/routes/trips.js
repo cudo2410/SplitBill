@@ -5,6 +5,7 @@ import {
   listAccountTrips,
   createTrip,
   updateTripPermission,
+  updateTripTitle,
   regenerateTripCode,
   saveTripData,
   deleteTrip,
@@ -65,6 +66,19 @@ router.patch('/code/:code/share', requireAuth, loadTripByCode, requireTripOwner,
       trip_code: updated.index.trip_code,
       share_permission: updated.index.share_permission,
       access,
+    });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.patch('/code/:code/title', loadTripByCode, requireTripEdit, async (req, res, next) => {
+  try {
+    const { title } = req.body || {};
+    const updated = await updateTripTitle(req.trip, title);
+    return res.json({
+      ok: true,
+      trip: formatTripResponse(updated, req.tripAccess),
     });
   } catch (err) {
     return next(err);
