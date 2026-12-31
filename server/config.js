@@ -29,8 +29,9 @@ export const config = {
   ),
   spreadsheetId: (process.env.SPREADSHEET_ID || '').trim(),
   driveRootFolderId: (process.env.DRIVE_ROOT_FOLDER_ID || '').trim(),
+  driveOAuthRefreshToken: (process.env.DRIVE_OAUTH_REFRESH_TOKEN || '').trim(),
   geminiApiKey: (process.env.GEMINI_API_KEY || '').trim(),
-  geminiModelDefault: (process.env.GEMINI_MODEL_DEFAULT || 'gemini-helium').trim(),
+  geminiModelDefault: (process.env.GEMINI_MODEL_DEFAULT || 'gemini-3.5-flash-lite').trim(),
   geminiModelPro: (process.env.GEMINI_MODEL_PRO || 'gemini-4-neon').trim(),
 };
 
@@ -40,6 +41,7 @@ export function getConfigStatus() {
     hasOAuthClientFile: Boolean(config.oauthClientFile && fs.existsSync(config.oauthClientFile)),
     hasSpreadsheetId: Boolean(config.spreadsheetId),
     hasDriveRootFolderId: Boolean(config.driveRootFolderId),
+    hasDriveOAuthRefreshToken: Boolean(config.driveOAuthRefreshToken),
     hasGeminiApiKey: Boolean(config.geminiApiKey),
   };
 }

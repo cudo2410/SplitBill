@@ -1,6 +1,6 @@
 import { Readable } from 'node:stream';
 import { config } from '../config.js';
-import { getDriveClient } from './googleAuth.js';
+import { getDriveClient, getDriveAuthMode } from './googleAuth.js';
 
 const FOLDER_MIME_TYPE = 'application/vnd.google-apps.folder';
 
@@ -147,6 +147,7 @@ export async function checkDriveHealth() {
 
     return {
       ok: true,
+      authMode: getDriveAuthMode(),
       folderId: res.data.id,
       folderName: res.data.name,
       canAddChildren: Boolean(res.data.capabilities?.canAddChildren),
@@ -154,6 +155,7 @@ export async function checkDriveHealth() {
   } catch (err) {
     return {
       ok: false,
+      authMode: getDriveAuthMode(),
       reason: 'connection_error',
       message: err?.message || 'Không thể kết nối Google Drive.',
     };

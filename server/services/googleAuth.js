@@ -10,6 +10,22 @@ const SCOPES = [
 let cachedAuth = null;
 let cachedSheetsClient = null;
 let cachedDriveClient = null;
+let cachedDriveAuthMode = null;
+
+export function loadOAuthClientCredentials() {
+  if (!config.oauthClientFile || !fs.existsSync(config.oauthClientFile)) {
+    throw new Error('Không tìm thấy file Google OAuth Client JSON. Kiểm tra GOOGLE_OAUTH_CLIENT_FILE.');
+  }
+  const raw = JSON.parse(fs.readFileSync(config.oauthClientFile, 'utf8'));
+  const cfg = raw.web || raw.installed;
+  if (!cfg?.client_id || !cfg?.client_secret) {
+    throw new Error('File Google OAuth Client JSON thiếu client_id hoặc client_secret.');
+  }
+  return {
+    clientId: cfg.client_id,
+    clientSecret: cfg.client_secret,
+  };
+}
 
 function getGoogleAuth() {
   if (cachedAuth) return cachedAuth;
@@ -26,6 +42,19 @@ function getGoogleAuth() {
   return cachedAuth;
 }
 
+function getDriveOAuthClient() {
+  const { clientId, clientSecret } = loadOAuthClientCredentials();
+  const oauth2Client = new google.auth.OAuth2(clientId, clientSecret);
+  oauth2Client.setCredentials({
+    refresh_token: config.driveOAuthRefreshToken,
+  });
+  return oauth2Client;
+}
+
+export function getDriveAuthMode() {
+  return config.driveOAuthRefreshToken ? 'oauth_user' : 'service_account';
+}
+
 export function getSheetsClient() {
   if (!cachedSheetsClient) {
     cachedSheetsClient = google.sheets({
@@ -37,11 +66,13 @@ export function getSheetsClient() {
 }
 
 export function getDriveClient() {
-  if (!cachedDriveClient) {
+  const mode = getDriveAuthMode();
+  if (!cachedDriveClient || cachedDriveAuthMode !== mode) {
     cachedDriveClient = google.drive({
       version: 'v3',
-      auth: getGoogleAuth(),
+      auth: mode === 'oauth_user' ? getDriveOAuthClient() : getGoogleAuth(),
     });
+    cachedDriveAuthMode = mode;
   }
   return cachedDriveClient;
 }

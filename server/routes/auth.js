@@ -1,9 +1,9 @@
 import crypto from 'node:crypto';
-import fs from 'node:fs';
 import { Router } from 'express';
 import { google } from 'googleapis';
 import { config } from '../config.js';
 import { requireAuth } from '../middleware/auth.js';
+import { loadOAuthClientCredentials } from '../services/googleAuth.js';
 import {
   findOrCreateGoogleAccount,
   registerPasswordAccount,
@@ -15,28 +15,23 @@ import {
 const router = Router();
 
 const OAUTH_SCOPES = ['openid', 'email', 'profile'];
+const DRIVE_CONNECT_SCOPES = ['https://www.googleapis.com/auth/drive', 'email'];
 
 function getRedirectUri() {
   return `${config.baseUrl}/api/auth/google/callback`;
 }
 
-function loadOAuthCredentials() {
-  if (!config.oauthClientFile || !fs.existsSync(config.oauthClientFile)) {
-    throw new Error('Không tìm thấy file Google OAuth Client JSON. Kiểm tra GOOGLE_OAUTH_CLIENT_FILE.');
-  }
-  const raw = JSON.parse(fs.readFileSync(config.oauthClientFile, 'utf8'));
-  const cfg = raw.web || raw.installed;
-  if (!cfg?.client_id || !cfg?.client_secret) {
-    throw new Error('File Google OAuth Client JSON thiếu client_id hoặc client_secret.');
-  }
-  return {
-    clientId: cfg.client_id,
-    clientSecret: cfg.client_secret,
-  };
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 }
 
 function createOAuth2Client() {
-  const { clientId, clientSecret } = loadOAuthCredentials();
+  const { clientId, clientSecret } = loadOAuthClientCredentials();
   return new google.auth.OAuth2(clientId, clientSecret, getRedirectUri());
 }
 
@@ -44,11 +39,32 @@ function isSafeReturnTo(value) {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
 }
 
+router.get('/drive-connect', requireAuth, (req, res, next) => {
+  try {
+    const oauth2Client = createOAuth2Client();
+    const state = crypto.randomBytes(16).toString('hex');
+    req.session.oauthState = state;
+    req.session.oauthMode = 'drive_connect';
+
+    const authUrl = oauth2Client.generateAuthUrl({
+      access_type: 'offline',
+      prompt: 'consent',
+      scope: DRIVE_CONNECT_SCOPES,
+      state,
+    });
+
+    return res.redirect(authUrl);
+  } catch (err) {
+    return next(err);
+  }
+});
+
 router.get('/google', (req, res, next) => {
   try {
     const oauth2Client = createOAuth2Client();
     const state = crypto.randomBytes(16).toString('hex');
     req.session.oauthState = state;
+    delete req.session.oauthMode;
 
     const returnTo = typeof req.query.returnTo === 'string' ? req.query.returnTo : '';
     if (isSafeReturnTo(returnTo)) {
@@ -73,12 +89,14 @@ router.get('/google', (req, res, next) => {
 router.get('/google/callback', async (req, res) => {
   const { code, state, error } = req.query;
 
+  const expectedState = req.session?.oauthState;
+  const oauthMode = req.session?.oauthMode;
+  delete req.session.oauthState;
+  delete req.session.oauthMode;
+
   if (error) {
     return res.redirect('/login.html?auth_error=oauth_denied');
   }
-
-  const expectedState = req.session?.oauthState;
-  delete req.session.oauthState;
 
   if (!code || !state || !expectedState || String(state) !== String(expectedState)) {
     return res.redirect('/login.html?auth_error=invalid_state');
@@ -87,6 +105,26 @@ router.get('/google/callback', async (req, res) => {
   try {
     const oauth2Client = createOAuth2Client();
     const { tokens } = await oauth2Client.getToken(String(code));
+
+    if (oauthMode === 'drive_connect') {
+      if (!tokens.refresh_token) {
+        return res
+          .status(400)
+          .type('html')
+          .send(
+            '<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Kết nối Drive</title></head><body style="font-family:sans-serif;max-width:640px;margin:40px auto;line-height:1.6"><h2>Không nhận được Refresh Token</h2><p>Google chưa trả về <code>refresh_token</code>. Hãy vào trang Quản lý quyền tài khoản Google, gỡ quyền ứng dụng SplitBill cũ rồi truy cập lại <code>/api/auth/drive-connect</code>.</p><p><a href="/">Về trang chủ</a></p></body></html>'
+          );
+      }
+
+      const envLine = `DRIVE_OAUTH_REFRESH_TOKEN=${escapeHtml(tokens.refresh_token)}`;
+      return res
+        .status(200)
+        .type('html')
+        .send(
+          `<!doctype html><html lang="vi"><head><meta charset="utf-8"><title>Kết nối Google Drive thành công</title></head><body style="font-family:sans-serif;max-width:680px;margin:40px auto;line-height:1.6;padding:0 16px"><h2>Kết nối Google Drive thành công</h2><p>Dán dòng dưới đây vào file <code>.env</code> (KHÔNG commit file này), sau đó khởi động lại <code>npm start</code>:</p><textarea readonly rows="4" style="width:100%;font-family:monospace;padding:12px;border:1px solid #ccc;border-radius:8px">${envLine}</textarea><p><a href="/">Về trang chủ</a></p></body></html>`
+        );
+    }
+
     oauth2Client.setCredentials(tokens);
 
     const oauth2 = google.oauth2({ version: 'v2', auth: oauth2Client });

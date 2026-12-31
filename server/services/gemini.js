@@ -175,6 +175,10 @@ export async function parseReceiptImage({ buffer, mimeType, tier = 'default' }) 
     model,
     store: false,
     system_instruction: RECEIPT_SYSTEM_INSTRUCTION,
+    generation_config: {
+      temperature: 0.1,
+      thinking_level: normalizedTier === 'pro' ? 'medium' : 'minimal',
+    },
     input: [
       {
         type: 'image',
