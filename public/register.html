@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Đăng ký - SplitBill</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Google+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="/js/theme-init.js"></script>
+  <link rel="stylesheet" href="/css/style.css" />
+  <link rel="stylesheet" href="/css/auth.css" />
+</head>
+<body class="auth-body" data-auth-mode="register">
+  <div class="auth-shell">
+    <section class="auth-main">
+      <header class="auth-topbar">
+        <a class="brand" href="/">
+          <span class="brand-mark">SB</span>
+          <span>SplitBill</span>
+        </a>
+        <button id="theme-toggle" class="icon-btn" type="button" aria-label="Chuyển giao diện sáng/tối"></button>
+      </header>
+
+      <div class="auth-spacer" aria-hidden="true"></div>
+
+      <div class="auth-card">
+        <div class="auth-heading">
+          <h1 id="auth-title" tabindex="-1">Tạo tài khoản mới</h1>
+          <p id="auth-subtitle">Chỉ mất vài giây để tạo cuộc vui và chia hóa đơn cùng nhóm bạn.</p>
+        </div>
+
+        <div id="auth-error-banner" class="alert alert-error hidden" role="alert"></div>
+
+        <a id="google-auth-btn" class="btn btn-google auth-google-btn" href="/api/auth/google">
+          <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true">
+            <path fill="#4285F4" d="M23.49 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.47a5.53 5.53 0 0 1-2.4 3.63v3.02h3.88c2.27-2.09 3.54-5.17 3.54-8.89Z"/>
+            <path fill="#34A853" d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.02c-1.08.72-2.45 1.15-4.05 1.15-3.12 0-5.77-2.11-6.72-4.96H1.27v3.12A11.99 11.99 0 0 0 12 24Z"/>
+            <path fill="#FBBC05" d="M5.28 14.26A7.18 7.18 0 0 1 4.9 12c0-.78.14-1.54.38-2.26V6.62H1.27A12 12 0 0 0 0 12c0 1.94.46 3.77 1.27 5.38l4.01-3.12Z"/>
+            <path fill="#EA4335" d="M12 4.78c1.76 0 3.34.61 4.58 1.8l3.43-3.43C17.95 1.19 15.24 0 12 0A11.99 11.99 0 0 0 1.27 6.62l4.01 3.12C6.23 6.89 8.88 4.78 12 4.78Z"/>
+          </svg>
+          <span>Tiếp tục với Google</span>
+        </a>
+
+        <div id="auth-divider" class="auth-divider">hoặc đăng ký bằng email</div>
+
+        <form id="auth-form" class="auth-form">
+          <div class="auth-extra-field" data-extra-field>
+            <div class="auth-extra-field-inner">
+              <div class="form-group">
+                <label for="display_name">Tên người dùng</label>
+                <input
+                  id="display_name"
+                  name="display_name"
+                  class="form-control"
+                  type="text"
+                  autocomplete="name"
+                  enterkeyhint="next"
+                  required
+                  placeholder="VD: Cường"
+                  data-error="name-error"
+                />
+                <div id="name-error" class="field-error">Vui lòng nhập tên người dùng.</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="email">Email</label>
+            <input
+              id="email"
+              name="email"
+              class="form-control"
+              type="email"
+              autocomplete="username"
+              spellcheck="false"
+              enterkeyhint="next"
+              required
+              placeholder="ban@example.com"
+              data-error="email-error"
+            />
+            <div id="email-error" class="field-error">Vui lòng nhập email hợp lệ (vd: ban@example.com).</div>
+          </div>
+
+          <div class="form-group">
+            <div class="label-row">
+              <label for="password">Mật khẩu</label>
+              <span id="password-hint" class="field-hint auth-password-hint">Tối thiểu 6 ký tự</span>
+            </div>
+            <div class="password-field">
+              <input
+                id="password"
+                name="password"
+                class="form-control"
+                type="password"
+                autocomplete="new-password"
+                minlength="6"
+                enterkeyhint="next"
+                required
+                aria-describedby="password-hint"
+                placeholder="Tạo mật khẩu"
+                data-error="password-error"
+              />
+              <button
+                type="button"
+                class="password-toggle"
+                data-toggle-password="password"
+                aria-label="Hiện mật khẩu"
+                aria-pressed="false"
+              ></button>
+            </div>
+            <div id="password-error" class="field-error">Mật khẩu phải có ít nhất 6 ký tự.</div>
+          </div>
+
+          <div class="auth-extra-field" data-extra-field>
+            <div class="auth-extra-field-inner">
+              <div class="form-group">
+                <label for="confirm_password">Xác nhận mật khẩu</label>
+                <div class="password-field">
+                  <input
+                    id="confirm_password"
+                    name="confirm_password"
+                    class="form-control"
+                    type="password"
+                    autocomplete="new-password"
+                    minlength="6"
+                    enterkeyhint="done"
+                    required
+                    placeholder="Nhập lại mật khẩu"
+                    data-error="confirm-error"
+                  />
+                  <button
+                    type="button"
+                    class="password-toggle"
+                    data-toggle-password="confirm_password"
+                    aria-label="Hiện mật khẩu xác nhận"
+                    aria-pressed="false"
+                  ></button>
+                </div>
+                <div id="confirm-error" class="field-error">Mật khẩu xác nhận không khớp.</div>
+              </div>
+            </div>
+          </div>
+
+          <button id="auth-submit-btn" class="btn btn-primary auth-submit" type="submit">Tạo tài khoản</button>
+        </form>
+
+        <div class="auth-footer-links">
+          <div class="auth-switch-row">
+            <span id="auth-switch-prefix">Đã có tài khoản?</span>
+            <a id="auth-switch-link" class="text-link" href="/login.html">Đăng nhập</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="auth-back-zone">
+        <a class="auth-home-link" href="/">← Quay lại nhập mã cuộc vui</a>
+      </div>
+    </section>
+
+    <aside class="auth-showcase" aria-hidden="true">
+      <div class="showcase-badge">SplitBill - Campu chia nhanh gọn</div>
+
+      <div class="showcase-copy">
+        <h2>Quét bill tự động, chia tiền gọn gàng cho cả nhóm</h2>
+        <p>Lưu ảnh hóa đơn trên Google Drive, phân quyền xem/sửa theo mã cuộc vui và sinh mã VietQR chính xác từng đồng.</p>
+      </div>
+
+      <div>
+        <div class="showcase-preview">
+          <div class="mock-head">
+            <span class="mock-title">30022026</span>
+            <span class="mock-code">241005</span>
+          </div>
+          <div class="mock-rows">
+            <div class="mock-row">
+              <span class="mock-person"><span class="mock-dot">A</span>Nguyễn Văn A</span>
+              <span class="mock-pos">+514.500đ</span>
+            </div>
+            <div class="mock-row">
+              <span class="mock-person"><span class="mock-dot">B</span>Nguyễn Văn B</span>
+              <span class="mock-neg">-178.000đ</span>
+            </div>
+            <div class="mock-row">
+              <span class="mock-person"><span class="mock-dot">C</span>Nguyễn Văn C</span>
+              <span class="mock-neg">-156.500đ</span>
+            </div>
+          </div>
+        </div>
+
+        <ul class="showcase-features">
+          <li>1 mã cuộc vui duy nhất</li>
+          <li>Kiểm soát quyền xem / sửa</li>
+          <li>Tối ưu chuyển khoản VietQR</li>
+          <li>Sáng &amp; tối đồng bộ</li>
+        </ul>
+      </div>
+    </aside>
+  </div>
+
+  <script type="module" src="/js/auth-page.js"></script>
+</body>
+</html>

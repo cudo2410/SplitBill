@@ -45,6 +45,10 @@ export function apiPut(url, body) {
   return apiRequest(url, { method: 'PUT', body });
 }
 
+export function apiPatch(url, body) {
+  return apiRequest(url, { method: 'PATCH', body });
+}
+
 export function apiDelete(url) {
   return apiRequest(url, { method: 'DELETE' });
 }
