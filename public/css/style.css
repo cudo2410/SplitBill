@@ -1960,3 +1960,99 @@ dialog.app-dialog::backdrop {
     transition: none !important;
   }
 }
+
+/* ===== Dropdown: menu nổi trên laptop (dropdown.js) ===== */
+select {
+  cursor: pointer;
+}
+
+.select-menu {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  padding: 6px;
+  max-width: min(360px, calc(100vw - 16px));
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 14px 34px rgba(14, 16, 19, 0.24);
+  animation: select-menu-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes select-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+}
+
+.select-menu.is-upward {
+  animation-name: select-menu-up;
+}
+
+@keyframes select-menu-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+.select-menu .select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.select-menu .select-option {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: 34px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select-menu .select-option:is(:hover, :focus-visible) {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.select-menu .select-option[aria-selected="true"] {
+  color: var(--primary-soft-text);
+  background: var(--primary-soft);
+  font-weight: 650;
+}
+
+.select-menu .select-option[aria-selected="true"]::after {
+  content: "";
+  flex-shrink: 0;
+  width: 5px;
+  height: 10px;
+  margin-right: 3px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.select-menu .select-option:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .select-menu {
+    animation: none;
+  }
+}

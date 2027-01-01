@@ -52,11 +52,6 @@ html body
   font-size: 16px;
 }
 
-/* Chữ 16px cần cột đơn giá rộng hơn để không cắt số */
-.expense-table .col-price .cell-input {
-  min-width: 112px;
-}
-
 /* ===== Vùng chạm ===== */
 .btn,
 .form-control,
@@ -127,4 +122,1176 @@ html body
 /* Xếp dọc thì flex-basis 380px thành chiều cao, để lại khoảng trống */
 .home-sample-board {
   flex: none;
+}
+
+/* ===== Thanh tab đáy ===== */
+:root {
+  --tabbar-h: 62px;
+  --above-tabbar: calc(var(--tabbar-h) + env(safe-area-inset-bottom) + 12px);
+}
+
+.tabbar {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 40;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
+  background: var(--topbar-bg);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--border);
+}
+
+.tabbar[hidden] {
+  display: none;
+}
+
+.tabbar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 0 2px;
+  border: none;
+  background: none;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 0.7rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.tabbar-icon {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 30px;
+  border-radius: 999px;
+}
+
+.tabbar-item[aria-current] {
+  color: var(--primary-soft-text);
+}
+
+.tabbar-item[aria-current] .tabbar-icon {
+  background: var(--primary-soft);
+}
+
+.tabbar-item:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -4px;
+}
+
+body:has(> .tabbar) {
+  padding-bottom: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
+}
+
+body:has(> .tabbar) :is(.container, .home-container) {
+  padding-bottom: 24px;
+}
+
+body:has(> .tabbar) .toast {
+  bottom: calc(var(--above-tabbar) + 56px);
+}
+
+body:has(> .tabbar) .receipt-mini-widget {
+  right: 14px;
+  bottom: calc(var(--above-tabbar) + 56px);
+}
+
+/* Trang chi tiết: mỗi tab một phần */
+body[data-mtab="expense"] #trip-grid > .sticky-col,
+body[data-mtab="stats"] #trip-grid > .trip-col:not(.sticky-col),
+body[data-mtab="transfer"] #trip-grid > .trip-col:not(.sticky-col),
+body[data-mtab="stats"] #trip-grid > .sticky-col > .card:last-child,
+body[data-mtab="transfer"] #trip-grid > .sticky-col > .card:first-child {
+  display: none;
+}
+
+/* Nút quét nổi trên thanh tab */
+body[data-mtab="expense"] .container {
+  padding-bottom: 80px;
+}
+
+body[data-mtab] #open-receipt-scan-btn {
+  position: fixed;
+  right: 14px;
+  bottom: var(--above-tabbar);
+  z-index: 35;
+  min-height: 48px;
+  padding: 0 20px;
+  border-radius: 999px;
+  box-shadow: var(--shadow-md);
+}
+
+/* fill "both" giữ lại transform, làm nút position: fixed bên trong bị lệch */
+.reveal-fade-in {
+  animation-fill-mode: backwards;
+}
+
+/* Trang đang tải hoặc lỗi thì chưa có gì để chuyển tab */
+body:has(#trip-content.hidden) .tabbar,
+body:has(
+    :is(
+        textarea,
+        input:not([type="checkbox"], [type="radio"], [type="file"], [readonly])
+      ):focus
+  )
+  :is(.tabbar, #open-receipt-scan-btn) {
+  display: none;
+}
+
+/* Tab riêng rồi thì cuộn theo trang, không cuộn lồng trong bảng */
+body[data-mtab] .sticky-col .table-wrapper {
+  max-block-size: none;
+}
+
+/* ===== VietQR: nút sao chép chỉ còn icon (chữ vẫn giữ cho trình đọc màn hình) ===== */
+#copy-qr-account-btn,
+#copy-qr-amount-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: var(--tap);
+  padding: 0;
+  font-size: 0;
+}
+
+#copy-qr-account-btn::before,
+#copy-qr-amount-btn::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15H4V5a1 1 0 0 1 1-1h10v1'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* ===== Trang chi tiết: giờ cùng dòng với vai trò, Chia sẻ dàn cả dòng ===== */
+.trip-subbar {
+  justify-content: flex-start;
+  gap: 10px 8px;
+}
+
+.trip-subbar :is(.trip-subbar-left, .trip-subbar-right, .trip-meta) {
+  display: contents;
+}
+
+.trip-subbar :is(.trip-title-wrap, .trip-title-edit-form) {
+  flex-basis: 100%;
+}
+
+#trip-updated {
+  margin-left: auto;
+  font-size: 0.7rem;
+}
+
+#open-share-btn {
+  flex-basis: 100%;
+}
+
+/* ===== Đã xem gần đây ===== */
+.trips-section-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.trips-section-head > div {
+  display: contents;
+}
+
+.trips-section-head h2 {
+  grid-area: 1 / 1;
+}
+
+#clear-recent-btn {
+  grid-area: 1 / 2;
+}
+
+.trips-section-head .subtitle {
+  grid-area: 2 / 1;
+  margin: 0;
+  font-size: 0.76rem;
+}
+
+/* 2 thẻ vừa một hàng, từ 3 thẻ thì kéo ngang và ló thẻ kế tiếp */
+.recent-chip-card {
+  flex: 0 0 calc((100% - 12px) / 2);
+  min-width: 0;
+  padding: 12px;
+}
+
+.recent-viewed-grid:has(> :nth-child(3)) .recent-chip-card {
+  flex-basis: 46%;
+}
+
+.recent-chip-top,
+.recent-chip-meta {
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.recent-chip-title {
+  max-width: 100%;
+}
+
+/* ===== Cuộc vui của bạn: nút tạo, rồi 2 bộ lọc, rồi ô tìm kiếm ===== */
+#trips-auth-area:not(.hidden) {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  column-gap: 8px;
+}
+
+#trips-auth-area :is(.trips-page-head, .trips-toolbar, .trips-filter-controls) {
+  display: contents;
+}
+
+#trips-auth-area > * {
+  grid-column: 1 / -1;
+  order: 4;
+}
+
+#trips-auth-area .trips-page-head > div {
+  grid-column: 1 / -1;
+  margin-bottom: 12px;
+}
+
+#open-create-btn {
+  order: 1;
+  grid-column: 1 / -1;
+  margin-bottom: 8px;
+}
+
+#trips-auth-area .trips-select-wrap {
+  order: 2;
+  min-width: 0;
+}
+
+#trips-auth-area .trips-select {
+  width: 100%;
+  min-width: 0;
+  height: var(--tap);
+}
+
+#trips-auth-area .trips-search-group {
+  order: 3;
+  grid-column: 1 / -1;
+  max-width: none;
+  margin: 8px 0 16px;
+}
+
+.qr-detail-account-item .qr-detail-main-row,
+.qr-detail-account-item .qr-detail-actions {
+  min-width: 0;
+  gap: 6px;
+}
+
+/* ===== Bộ lọc chi tiêu: 2 select một hàng, ô tìm ở dòng 2 ===== */
+.filter-controls .filter-select {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+}
+
+.filter-controls .filter-search-input {
+  order: 2;
+  flex-basis: 100%;
+}
+
+/* ===== Thẻ gần đây: bỏ mã, giờ và ngày chung một dòng ===== */
+.recent-chip-card .code-pill,
+.recent-chip-sep {
+  display: none;
+}
+
+.recent-chip-time {
+  display: block;
+  font-size: 0.72rem;
+  white-space: nowrap;
+}
+
+/* ===== Lịch chọn ngày: hộp giữa màn hình, nền mờ phủ cả thanh tab ===== */
+body:has(.trips-date-popover:not(.hidden)) {
+  overflow: hidden;
+}
+
+body:has(.trips-date-popover:not(.hidden))::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: 45;
+  background: rgba(14, 16, 19, 0.52);
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.trips-date-popover {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  right: auto;
+  z-index: 50;
+  width: min(420px, calc(100vw - 24px));
+  max-height: calc(100dvh - 32px);
+  translate: -50% -50%;
+  overscroll-behavior: contain;
+}
+
+/* ===== Dropdown dạng sheet ===== */
+.select-sheet {
+  width: 100%;
+  max-width: 100%;
+  max-height: 70dvh;
+  margin: auto 0 0;
+  padding: 16px 12px calc(12px + env(safe-area-inset-bottom));
+  border: 1px solid var(--border);
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  background: var(--surface);
+  color: var(--text);
+  overscroll-behavior: contain;
+}
+
+.select-sheet::backdrop {
+  background: rgba(14, 16, 19, 0.52);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+}
+
+.select-sheet-title {
+  margin: 0 8px 8px;
+  font-size: 0.95rem;
+  font-weight: 650;
+}
+
+.select-sheet .select-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.select-sheet .select-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 48px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: inherit;
+  font-family: inherit;
+  font-size: 0.95rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.select-sheet .select-option:active {
+  background: var(--surface-subtle);
+}
+
+.select-sheet .select-option[aria-selected="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-soft-text);
+  font-weight: 650;
+}
+
+.select-sheet .select-option[aria-selected="true"]::after {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 12px;
+  margin-right: 4px;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+}
+
+.select-sheet .select-option:disabled {
+  opacity: 0.5;
+}
+
+
+/* ===== Nhãn và chú thích gọn cho mobile ===== */
+.trips-section-head .subtitle {
+  display: none;
+}
+
+.receipt-dropzone-title {
+  font-size: 0;
+}
+
+.receipt-dropzone-title::after {
+  content: "Chọn ảnh hóa đơn";
+  font-size: 0.98rem;
+}
+
+/* ===== Menu hồ sơ: hover/focus bị giữ trên cảm ứng nên chỉ mở theo .is-open ===== */
+.user-dropdown:not(.is-open) .user-dropdown-positioner {
+  opacity: 0;
+  visibility: hidden;
+  transform: translateY(-4px);
+  pointer-events: none;
+}
+
+.user-dropdown:not(.is-open) .user-chevron-wrap {
+  transform: none;
+}
+
+/* ===== Bảng chi tiêu dạng thẻ: mỗi món là một dòng hóa đơn ===== */
+.expense-table-wrapper {
+  overflow: visible;
+  border: 0;
+  background: none;
+}
+
+.expense-table,
+.expense-table tbody {
+  display: block;
+  min-width: 0;
+}
+
+/* Tiêu đề cột chỉ ẩn khỏi mắt, trình đọc màn hình vẫn dùng */
+.expense-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+/* Lặp class để thắng đường kẻ ô của bảng gốc */
+.expense-table.expense-table tbody td {
+  display: block;
+  width: auto;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* Dòng gọn: chỉ hiện tóm tắt, các ô nhập nằm trong bảng sửa */
+.expense-table tbody tr.expense-item-row {
+  display: block;
+  border-bottom: 1px solid var(--border);
+}
+
+.expense-table.expense-table tbody .expense-item-row:not(.is-editing) > td:not(.row-summary, .col-move),
+.expense-table.expense-table tbody .expense-item-row.is-editing > .row-summary,
+.expense-table.expense-table tbody .expense-item-row > .col-stt {
+  display: none;
+}
+
+.row-summary-btn {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 10px;
+  width: 100%;
+  min-height: var(--tap);
+  padding: 10px 2px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+button.row-summary-btn:active {
+  background: var(--surface-hover);
+}
+
+.row-summary-name {
+  overflow-wrap: anywhere;
+}
+
+.row-summary-name.muted {
+  color: var(--muted);
+}
+
+.row-summary-total {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.row-summary-total.is-negative {
+  color: var(--ok-text);
+}
+
+.row-summary-meta {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.row-summary-warn {
+  color: var(--err-text);
+}
+
+/* ===== Bảng sửa một món ===== */
+/* Không làm mờ: vẫn phải đọc được danh sách phía sau */
+.row-editor-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 65;
+  background: rgb(0 0 0 / 28%);
+}
+
+body.is-row-editing {
+  overflow: hidden;
+}
+
+.expense-table tbody tr.expense-item-row.is-editing {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 70;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  max-height: 85dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  border: 1px solid var(--border-strong);
+  border-radius: 16px 16px 0 0;
+  background: var(--surface);
+  animation: row-editor-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes row-editor-in {
+  from {
+    transform: translateY(100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .expense-table tbody tr.expense-item-row.is-editing {
+    animation: none;
+  }
+}
+
+.expense-table.expense-table tbody .is-editing > .col-name,
+.expense-table.expense-table tbody .is-editing > .col-consumers,
+.expense-table.expense-table tbody .is-editing > .col-note {
+  flex-basis: 100%;
+}
+
+.expense-table.expense-table tbody .is-editing > .col-price {
+  flex: 1 1 0;
+}
+
+.expense-table.expense-table tbody .is-editing > .col-qty {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.expense-table.expense-table tbody .is-editing > .col-total {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.is-editing .cell-input {
+  border-color: var(--border);
+  background: var(--surface-subtle);
+}
+
+.is-editing .cell-input:focus {
+  border-color: var(--primary);
+}
+
+.is-editing .cell-input.num {
+  text-align: left;
+}
+
+.is-editing .col-qty .cell-input {
+  width: 56px;
+  text-align: center;
+  appearance: textfield;
+}
+
+.is-editing .col-qty .cell-input::-webkit-inner-spin-button {
+  appearance: none;
+}
+
+.qty-step {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.2rem;
+}
+
+.is-editing .cell-total-text {
+  padding: 0;
+  font-size: 1.15rem;
+}
+
+.is-editing .row-editor-done {
+  min-width: 112px;
+}
+
+.is-editing .consumer-trigger-btn {
+  display: none;
+}
+
+.is-editing .consumer-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.consumer-chip {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 600;
+}
+
+.consumer-chip[aria-pressed="true"] {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--primary-soft-text);
+}
+
+.is-editing .note-cell-wrap {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.is-editing .row-del-btn {
+  align-self: flex-start;
+  width: auto;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--err-text);
+  font-size: 0;
+}
+
+.is-editing .row-del-btn::after {
+  content: "Xóa món";
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+/* Dòng người thanh toán: một hàng chốt cụm */
+.expense-table tbody tr.expense-payer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0 20px;
+  padding: 8px 10px;
+  border: 1px dashed var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+}
+
+.expense-table.expense-table tbody tr.expense-payer-row td {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.expense-table.expense-table tbody .expense-payer-row > td:first-child {
+  flex: 1 1 0;
+}
+
+.expense-payer-row .payer-label-wrap {
+  flex-wrap: nowrap;
+}
+
+.expense-payer-row .payer-label-text,
+.expense-payer-row .payer-cluster-badge,
+.expense-payer-row .payer-hint {
+  display: none;
+}
+
+.expense-payer-row .payer-select {
+  flex: 0 1 140px;
+  min-width: 0;
+}
+
+.expense-payer-row .payer-label-wrap::after {
+  content: "trả";
+  color: var(--primary-soft-text);
+  font-weight: 700;
+}
+
+.expense-payer-row .payer-subtotal {
+  padding: 0;
+  font-size: 1.05rem;
+}
+
+.expense-table tbody tr:last-child {
+  margin-bottom: 0;
+}
+
+.expense-table.expense-table tbody td.expense-empty-cell {
+  padding: 28px 16px;
+}
+
+/* ===== Bảng rà soát khi quét hóa đơn ===== */
+.scan-items-wrapper {
+  overflow: visible;
+  border: 0;
+}
+
+.scan-items-table,
+.scan-items-table tbody {
+  display: block;
+  min-width: 0;
+}
+
+.scan-items-table thead {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.scan-items-table tbody tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 72px auto;
+  grid-template-areas:
+    "name name del"
+    "price qty total";
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.scan-items-table.scan-items-table tbody td {
+  padding: 0;
+  border: 0;
+}
+
+.scan-items-table tbody td:nth-child(1) {
+  grid-area: name;
+}
+
+.scan-items-table tbody td:nth-child(2) {
+  grid-area: price;
+}
+
+.scan-items-table tbody td:nth-child(3) {
+  grid-area: qty;
+}
+
+.scan-items-table tbody td:nth-child(4) {
+  grid-area: total;
+  text-align: right;
+}
+
+.scan-items-table tbody td:nth-child(5) {
+  grid-area: del;
+}
+
+.scan-items-table tbody input {
+  width: 100%;
+  min-height: var(--tap);
+}
+
+/* Thu lề thẻ chứa bảng để thẻ món rộng hơn */
+#trip-grid .card {
+  padding: 14px 12px;
+}
+
+/* Thành tiền và nút Xong chốt cuối bảng sửa */
+.expense-table.expense-table tbody .is-editing > .col-total {
+  order: 1;
+}
+
+/* ===== Hoàn tác và sắp xếp ===== */
+.table-tools {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.table-tools[hidden],
+.col-move,
+.expense-table.expense-table tbody tr td.col-move {
+  display: none;
+}
+
+.table-tools [aria-pressed="true"] {
+  border-color: var(--primary);
+  color: var(--primary-soft-text);
+}
+
+.is-reordering .expense-table.expense-table tbody tr td.col-move {
+  display: flex;
+  flex: 0 0 auto;
+  order: 5;
+  gap: 4px;
+}
+
+.is-reordering .expense-table tbody tr.expense-item-row:not(.is-editing) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.is-reordering .expense-item-row:not(.is-editing) > .row-summary {
+  flex: 1 1 0;
+}
+
+.is-reordering .row-summary-btn {
+  pointer-events: none;
+}
+
+.is-reordering .expense-payer-row :is(.payer-right-wrap, .payer-drag-handle) {
+  display: none;
+}
+
+.row-move {
+  min-width: var(--tap);
+  min-height: var(--tap);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 1.1rem;
+}
+
+.payer-drag-handle {
+  display: none;
+}
+
+/* ===== Hộp thoại thành bottom sheet ===== */
+html dialog.app-dialog.app-dialog,
+.select-sheet {
+  width: 100%;
+  max-width: 100%;
+  margin: auto 0 0;
+  border-bottom: 0;
+  border-radius: 20px 20px 0 0;
+  transform: translateY(100%);
+  animation: none;
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+
+html dialog.app-dialog.app-dialog {
+  max-height: 92dvh;
+  overscroll-behavior: contain;
+}
+
+html dialog.app-dialog.app-dialog[open],
+.select-sheet[open] {
+  transform: none;
+  animation: none;
+  transition-duration: 320ms;
+}
+
+@starting-style {
+  html dialog.app-dialog.app-dialog[open],
+  .select-sheet[open] {
+    transform: translateY(100%);
+  }
+}
+
+html dialog.app-dialog.app-dialog::backdrop,
+.select-sheet::backdrop {
+  opacity: 0;
+  animation: none;
+  transition:
+    opacity 220ms,
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+
+html dialog.app-dialog.app-dialog[open]::backdrop,
+.select-sheet[open]::backdrop {
+  opacity: 1;
+  animation: none;
+}
+
+@starting-style {
+  html dialog.app-dialog.app-dialog[open]::backdrop,
+  .select-sheet[open]::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Tiêu đề và nút chính luôn trong tầm tay */
+.app-dialog .dialog-header,
+.app-dialog .dialog-footer {
+  position: sticky;
+  z-index: 3;
+  background: var(--surface);
+}
+
+.app-dialog .dialog-header {
+  top: 0;
+}
+
+.app-dialog .dialog-footer {
+  bottom: 0;
+  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+
+/* ===== Chuyển động ===== */
+.expense-table tbody tr.expense-item-row.is-editing.is-closing {
+  animation: row-editor-out 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  pointer-events: none;
+}
+
+@keyframes row-editor-out {
+  to {
+    transform: translateY(100%);
+  }
+}
+
+.row-editor-backdrop:not([hidden]) {
+  animation: backdrop-fade 220ms ease;
+}
+
+@keyframes backdrop-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+.tabbar-indicator {
+  position: absolute;
+  top: calc((var(--tabbar-h) - 48px) / 2);
+  left: env(safe-area-inset-left);
+  width: calc((100% - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--tabs));
+  height: 30px;
+  transform: translateX(calc(var(--tab) * 100%));
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.tabbar-indicator::before {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 100%;
+  margin: 0 auto;
+  border-radius: 999px;
+  background: var(--primary-soft);
+}
+
+.tabbar-indicator[hidden] {
+  display: none;
+}
+
+.tabbar-item {
+  position: relative;
+}
+
+.tabbar .tabbar-item[aria-current] .tabbar-icon {
+  background: none;
+}
+
+:is(.btn, .icon-btn, .tabbar-item, .trip-summary-card, .recent-chip, .row-move, .qty-step, .consumer-chip):active {
+  scale: 0.97;
+  transition: scale 120ms;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html dialog.app-dialog.app-dialog,
+  html dialog.app-dialog.app-dialog::backdrop,
+  .select-sheet,
+  .select-sheet::backdrop,
+  .tabbar-indicator {
+    transition: none;
+  }
+
+  .row-editor-backdrop:not([hidden]) {
+    animation: none;
+  }
+
+  :is(.btn, .icon-btn, .tabbar-item, .trip-summary-card, .recent-chip, .row-move, .qty-step, .consumer-chip):active {
+    scale: none;
+  }
+}
+
+.expense-table tbody tr.expense-row-ghost {
+  display: block;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+}
+
+.expense-table.expense-table tbody td.row-ghost-cell {
+  display: block;
+  padding: 0 8px;
+}
+
+.history-btn {
+  min-width: var(--tap);
+  padding: 0;
+  justify-content: center;
+}
+
+/* Lề khung giới thiệu đều bốn phía */
+.home-hero {
+  padding: 20px;
+}
+
+/* ===== Thẻ cuộc vui gọn ===== */
+#trips-auth-area .trip-summary-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title total"
+    "meta status"
+    "foot foot";
+  align-items: center;
+  gap: 2px 10px;
+  padding: 12px;
+}
+
+.trip-summary-card .trip-summary-head,
+.trip-summary-card .trip-summary-title-row,
+.trip-summary-card .trip-compact {
+  display: contents;
+}
+
+.trip-summary-card .code-pill,
+.trip-summary-card .trip-meta,
+.trip-summary-card .trip-stat-strip {
+  display: none;
+}
+
+.trip-summary-card .trip-summary-title {
+  grid-area: title;
+  margin: 0;
+  overflow: hidden;
+  font-size: 0.95rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.trip-compact-total {
+  grid-area: total;
+  justify-self: end;
+  color: var(--primary);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.trip-compact-meta {
+  grid-area: meta;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.trip-compact-status {
+  grid-area: status;
+  justify-self: end;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.trip-compact-status.is-done {
+  color: var(--ok-text);
+}
+
+.trip-compact-status.is-due {
+  color: var(--warn-text, #d99a1e);
+}
+
+#trips-auth-area .trip-summary-card .trip-summary-foot {
+  grid-area: foot;
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.trip-summary-card .trip-summary-time {
+  font-size: 0.75rem;
+}
+
+.trip-summary-card .trip-summary-actions {
+  display: none;
+}
+
+/* ===== Chia sẻ từ danh sách: popup giữa màn hình, có nút Xóa ===== */
+.share-delete-btn,
+.share-edit-btn {
+  display: inline-flex;
+}
+
+.share-done-btn {
+  display: none;
+}
+
+html dialog.app-dialog.app-dialog:has(.share-delete-btn) {
+  width: calc(100% - 24px);
+  margin: auto;
+  border-bottom: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  opacity: 0;
+  transform: scale(0.96);
+  transition:
+    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 220ms,
+    overlay 220ms allow-discrete,
+    display 220ms allow-discrete;
+}
+
+html dialog.app-dialog.app-dialog:has(.share-delete-btn)[open] {
+  opacity: 1;
+  transform: none;
+}
+
+@starting-style {
+  html dialog.app-dialog.app-dialog:has(.share-delete-btn)[open] {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html dialog.app-dialog.app-dialog:has(.share-delete-btn) {
+    transition: none;
+  }
 }

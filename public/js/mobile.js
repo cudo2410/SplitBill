@@ -5,6 +5,118 @@ const baseViewport = viewportMeta?.getAttribute('content') || '';
 const themeMeta = document.createElement('meta');
 themeMeta.name = 'theme-color';
 
+// ===== Thanh tab đáy =====
+const ICONS = {
+  home: 'M3 11.5 12 4l9 7.5M5.5 10v10h13V10',
+  trips: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  friends: 'M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM2.5 21a6.5 6.5 0 0 1 13 0M16 4a3.5 3.5 0 0 1 0 7M18 15a6 6 0 0 1 3.5 6',
+  debts: 'M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11',
+  stats: 'M5 20V11M12 20V4M19 20v-6',
+  transfer: 'M4 8h15l-4-4M20 16H5l4 4',
+};
+
+const HOME_TABS = [
+  ['home', 'Trang chủ', 'home'],
+  ['trips', 'Cuộc vui', 'trips'],
+  ['friends', 'Hội chí cốt', 'friends'],
+  ['debts', 'Sổ nợ', 'debts'],
+];
+
+const TRIP_TABS = [
+  ['expense', 'Chi tiêu', 'trips'],
+  ['stats', 'Thống kê', 'stats'],
+  ['transfer', 'Chuyển khoản', 'transfer'],
+];
+
+function createTabbar(tabs, label, onCreate) {
+  const bar = document.createElement('nav');
+  bar.className = 'tabbar';
+  bar.setAttribute('aria-label', label);
+  for (const [key, text, icon] of tabs) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'tabbar-item';
+    button.innerHTML = `<span class="tabbar-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${ICONS[icon]}"></path></svg></span>`;
+    const caption = document.createElement('span');
+    caption.textContent = text;
+    button.append(caption);
+    onCreate(button, key);
+    bar.append(button);
+  }
+  document.body.append(bar);
+  return bar;
+}
+
+// Script này chạy trước home.js nên các nút data-nav-tab được home.js gắn sự kiện sẵn
+function buildHomeTabbar() {
+  return createTabbar(HOME_TABS, 'Điều hướng chính', (button, key) => {
+    button.dataset.navTab = key;
+    button.addEventListener('click', () => window.scrollTo(0, 0));
+  });
+}
+
+function buildTripTabbar() {
+  const select = (key) => {
+    document.body.dataset.mtab = key;
+    bar.querySelectorAll('.tabbar-item').forEach((item) => {
+      if (item.dataset.mtab === key) item.setAttribute('aria-current', 'true');
+      else item.removeAttribute('aria-current');
+    });
+  };
+  const bar = createTabbar(TRIP_TABS, 'Các phần của cuộc vui', (button, key) => {
+    button.dataset.mtab = key;
+    button.addEventListener('click', () => {
+      select(key);
+      window.scrollTo(0, 0);
+      // trip.js đo lại chiều cao ô tên món (bị đo sai khi bảng đang ẩn)
+      window.dispatchEvent(new Event('resize'));
+    });
+  });
+  select('expense');
+  return bar;
+}
+
+let tabbar = null;
+if (document.getElementById('view-home')) tabbar = buildHomeTabbar();
+else if (document.getElementById('trip-grid')) tabbar = buildTripTabbar();
+
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
+
+function animateTabbar(bar) {
+  const items = [...bar.querySelectorAll('.tabbar-item')];
+  const indicator = document.createElement('span');
+  indicator.className = 'tabbar-indicator';
+  indicator.setAttribute('aria-hidden', 'true');
+  bar.prepend(indicator);
+  bar.style.setProperty('--tabs', items.length);
+  let last = -1;
+
+  const sync = () => {
+    const index = items.findIndex((item) => item.hasAttribute('aria-current'));
+    indicator.hidden = index < 0;
+    if (index < 0 || index === last) return;
+    const direction = Math.sign(index - last);
+    const first = last < 0;
+    last = index;
+    bar.style.setProperty('--tab', index);
+    if (first || !mobileQuery.matches || reducedMotion.matches) return;
+    // Đợi trang đổi nội dung xong rồi mới trượt vào
+    requestAnimationFrame(() => {
+      const content = document.getElementById('trip-grid') || document.querySelector('main');
+      content?.animate(
+        [{ opacity: 0, transform: `translateX(${direction * 16}px)` }, { opacity: 1, transform: 'none' }],
+        { duration: 280, easing: EASE },
+      );
+    });
+  };
+
+  new MutationObserver(sync).observe(bar, { subtree: true, attributeFilter: ['aria-current', 'class'] });
+  sync();
+}
+
+if (tabbar) animateTabbar(tabbar);
+
 function syncThemeColor() {
   const color = getComputedStyle(document.documentElement).getPropertyValue('--bg').trim();
   if (color) themeMeta.content = color;
@@ -12,6 +124,7 @@ function syncThemeColor() {
 
 function applyMobileMode() {
   const isMobile = mobileQuery.matches;
+  if (tabbar) tabbar.hidden = !isMobile;
 
   // viewport-fit=cover chỉ bật khi mobile.css (có xử lý safe area) đang áp dụng
   viewportMeta?.setAttribute(
@@ -34,3 +147,302 @@ new MutationObserver(syncThemeColor).observe(document.documentElement, {
 
 mobileQuery.addEventListener('change', applyMobileMode);
 applyMobileMode();
+
+// ===== Bảng chi tiêu: mỗi món một dòng gọn, chạm để sửa trong bảng trượt đáy =====
+// Bảng sửa chính là dòng <tr> của trip.js, nên dữ liệu, lưu và hoàn tác giữ nguyên
+const expenseBody = document.getElementById('expense-tbody');
+
+if (expenseBody) {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'row-editor-backdrop';
+  backdrop.hidden = true;
+  document.body.append(backdrop);
+  let editingId = null;
+
+  const el = (tag, className, text) => {
+    const node = document.createElement(tag);
+    node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  const readCell = (row, cell) => {
+    const input = row.querySelector(`.${cell} .cell-input`);
+    const value = input
+      ? input.value
+      : row.querySelector(`.${cell} .cell-readonly-text`)?.textContent || '';
+    return value.trim();
+  };
+
+  const fillSummary = (row) => {
+    const summary = row.querySelector('.row-summary-btn');
+    if (!summary) return;
+    const name = row.querySelector('.col-name .cell-input')
+      ? readCell(row, 'col-name')
+      : row.querySelector('.col-name')?.textContent.trim();
+    const total = row.querySelector('.cell-total-text');
+    const consumers = row.querySelector('.consumer-trigger-label')?.textContent || '';
+    const nobody = row.querySelector('.consumer-trigger-btn.is-empty');
+    const note = readCell(row, 'col-note');
+    const price = readCell(row, 'col-price').replace('đ', '') || '0';
+
+    const meta = el('span', 'row-summary-meta', `${price} × ${readCell(row, 'col-qty') || 1} - `);
+    meta.append(el('span', nobody ? 'row-summary-warn' : '', nobody ? 'Chưa chọn người' : consumers));
+    if (note && note !== '-') meta.append(` - ${note}`);
+
+    summary.replaceChildren(
+      el('span', `row-summary-name${name ? '' : ' muted'}`, name || 'Mặt hàng mới'),
+      el('span', `row-summary-total${total?.classList.contains('is-negative') ? ' is-negative' : ''}`, total?.textContent || ''),
+      meta,
+    );
+  };
+
+  const removeGhost = () => expenseBody.querySelector('.expense-row-ghost')?.remove();
+
+  const syncGhost = (row) => {
+    let ghost = expenseBody.querySelector('.expense-row-ghost');
+    if (!ghost || ghost.nextElementSibling !== row) {
+      ghost?.remove();
+      ghost = el('tr', 'expense-row-ghost');
+      ghost.setAttribute('aria-hidden', 'true');
+      const cell = el('td', 'row-ghost-cell');
+      cell.append(el('div', 'row-summary-btn'));
+      ghost.append(cell);
+      row.before(ghost);
+    }
+    fillSummary(row);
+    const source = row.querySelector('.row-summary-btn');
+    ghost.querySelector('.row-summary-btn').replaceChildren(
+      ...[...source.childNodes].map((node) => node.cloneNode(true)),
+    );
+    return ghost;
+  };
+
+  // Cuộn để món đang sửa không bị bảng sửa che
+  const revealGhost = (ghost, row) => {
+    const limit = window.innerHeight - row.offsetHeight - 8;
+    const { top, bottom } = ghost.getBoundingClientRect();
+    if (bottom > limit) window.scrollBy(0, bottom - limit);
+    else if (top < 72) window.scrollBy(0, top - 72);
+  };
+
+  const stepQuantity = (input, delta) => {
+    // Giả lập focus/blur để trip.js ghi được bước hoàn tác mà không bật bàn phím
+    input.dispatchEvent(new FocusEvent('focus'));
+    input.value = String(Math.max(0, Math.round(((Number(input.value) || 0) + delta) * 100) / 100));
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    input.dispatchEvent(new FocusEvent('blur'));
+  };
+
+  const closeEditor = () => {
+    const row = expenseBody.querySelector('.expense-item-row.is-editing');
+    editingId = null;
+    backdrop.hidden = true;
+    document.body.classList.remove('is-row-editing');
+    if (!row) {
+      removeGhost();
+      return;
+    }
+    if (row.classList.contains('is-closing')) return;
+    const finish = () => {
+      // Đã mở lại trong lúc đang đóng thì thôi
+      if (editingId === row.dataset.rowId) return;
+      row.classList.remove('is-editing', 'is-closing');
+      row.removeAttribute('role');
+      row.removeAttribute('aria-label');
+      fillSummary(row);
+      removeGhost();
+      row.querySelector('.row-summary-btn')?.focus({ preventScroll: true });
+    };
+    if (reducedMotion.matches) {
+      finish();
+      return;
+    }
+    row.classList.add('is-closing');
+    setTimeout(finish, 200);
+  };
+
+  const openEditor = (row) => {
+    editingId = row.dataset.rowId;
+    row.classList.remove('is-closing');
+    row.classList.add('is-editing');
+    row.setAttribute('role', 'dialog');
+    row.setAttribute('aria-label', 'Sửa món');
+    row.tabIndex = -1;
+    backdrop.hidden = false;
+    document.body.classList.add('is-row-editing');
+    // trip.js đo lại chiều cao ô tên món vừa hiện ra
+    window.dispatchEvent(new Event('resize'));
+    const ghost = syncGhost(row);
+    row.focus({ preventScroll: true });
+    revealGhost(ghost, row);
+  };
+
+  const decorate = (row) => {
+    if (row.querySelector('.row-summary')) return;
+    const cell = el('td', 'row-summary');
+    // Người chỉ xem không có gì để sửa nên dòng không bấm được
+    const editable = Boolean(row.querySelector('.cell-input'));
+    const summary = el(editable ? 'button' : 'div', 'row-summary-btn');
+    if (editable) {
+      summary.type = 'button';
+      summary.addEventListener('click', () => openEditor(row));
+    }
+    cell.append(summary);
+    row.append(cell);
+    fillSummary(row);
+    if (!editable) return;
+
+    const qty = row.querySelector('.col-qty .cell-input');
+    const minus = el('button', 'qty-step', '−');
+    const plus = el('button', 'qty-step', '+');
+    minus.type = plus.type = 'button';
+    minus.setAttribute('aria-label', 'Giảm số lượng');
+    plus.setAttribute('aria-label', 'Tăng số lượng');
+    minus.addEventListener('click', () => stepQuantity(qty, -1));
+    plus.addEventListener('click', () => stepQuantity(qty, 1));
+    qty.before(minus);
+    qty.after(plus);
+
+    const done = el('button', 'btn btn-primary row-editor-done', 'Xong');
+    done.type = 'button';
+    done.addEventListener('click', closeEditor);
+    row.querySelector('.col-total').append(done);
+  };
+
+  const actionsBar = document.getElementById('table-actions-bar');
+  const tools = el('div', 'table-tools');
+  const historyButton = (label, path) => {
+    const button = el('button', 'btn btn-sm history-btn');
+    button.type = 'button';
+    button.setAttribute('aria-label', label);
+    button.innerHTML = `<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${path}"></path></svg>`;
+    return button;
+  };
+  const undoButton = historyButton('Hoàn tác', 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11');
+  const redoButton = historyButton('Làm lại', 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13');
+  const sortButton = el('button', 'btn btn-sm', 'Sắp xếp');
+  sortButton.type = 'button';
+  sortButton.setAttribute('aria-pressed', 'false');
+  tools.append(undoButton, redoButton, sortButton);
+  tools.hidden = true;
+  expenseBody.closest('.expense-table-wrapper').before(tools);
+
+  const setReordering = (on) => {
+    document.body.classList.toggle('is-reordering', on);
+    sortButton.setAttribute('aria-pressed', String(on));
+    sortButton.textContent = on ? 'Xong sắp xếp' : 'Sắp xếp';
+  };
+
+  const syncTools = () => {
+    // trip.js ẩn thanh nút thêm dòng với người chỉ xem
+    const canEdit = Boolean(actionsBar) && !actionsBar.classList.contains('hidden');
+    tools.hidden = !canEdit || !mobileQuery.matches;
+    if (tools.hidden) setReordering(false);
+  };
+
+  undoButton.addEventListener('click', () => {
+    expenseBody.dispatchEvent(new CustomEvent('expense-undo'));
+  });
+  redoButton.addEventListener('click', () => {
+    expenseBody.dispatchEvent(new CustomEvent('expense-redo'));
+  });
+  sortButton.addEventListener('click', () => {
+    setReordering(!document.body.classList.contains('is-reordering'));
+  });
+
+  const addMoveButtons = (row) => {
+    if (row.querySelector('.col-move') || !row.dataset.rowId) return;
+    const cell = el('td', 'col-move');
+    [
+      [-1, '↑', 'Chuyển lên'],
+      [1, '↓', 'Chuyển xuống'],
+    ].forEach(([delta, arrow, label]) => {
+      const button = el('button', 'row-move', arrow);
+      button.type = 'button';
+      button.setAttribute('aria-label', label);
+      button.dataset.delta = delta;
+      button.addEventListener('click', () => {
+        const { rowId } = row.dataset;
+        expenseBody.dispatchEvent(new CustomEvent('row-move', { detail: { id: rowId, delta } }));
+        // Bảng vừa vẽ lại: trả tiêu điểm về đúng mũi tên của dòng vừa chuyển
+        expenseBody
+          .querySelector(`tr[data-row-id="${rowId}"] .row-move[data-delta="${delta}"]`)
+          ?.focus({ preventScroll: true });
+      });
+      cell.append(button);
+    });
+    row.append(cell);
+  };
+
+  // FLIP: nhớ vị trí trước khi trip.js vẽ lại, rồi cho dòng trượt tới chỗ mới
+  let before = null;
+  const rowTop = (row) => row.getBoundingClientRect().top - expenseBody.getBoundingClientRect().top;
+  const snapshot = () => {
+    if (!mobileQuery.matches || reducedMotion.matches) return;
+    before = new Map(
+      [...expenseBody.querySelectorAll('tr[data-row-id]')].map((row) => [row.dataset.rowId, rowTop(row)]),
+    );
+  };
+  const playRows = () => {
+    if (!before) return;
+    const previous = before;
+    before = null;
+    expenseBody.querySelectorAll('tr[data-row-id]:not(.is-editing)').forEach((row) => {
+      const old = previous.get(row.dataset.rowId);
+      const from =
+        old === undefined
+          ? { opacity: 0, transform: 'translateY(8px)' }
+          : { transform: `translateY(${old - rowTop(row)}px)` };
+      if (old !== undefined && Math.abs(old - rowTop(row)) < 1) return;
+      row.animate([from, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE });
+    });
+  };
+  document.addEventListener('click', snapshot, true);
+
+  const sync = () => {
+    const rows = expenseBody.querySelectorAll('.expense-item-row');
+    if (!mobileQuery.matches) {
+      closeEditor();
+      expenseBody
+        .querySelectorAll('.row-summary, .col-move, .qty-step, .row-editor-done')
+        .forEach((node) => node.remove());
+      syncTools();
+      return;
+    }
+    rows.forEach(decorate);
+    expenseBody.querySelectorAll('tr[data-row-id]').forEach(addMoveButtons);
+    syncTools();
+    playRows();
+    if (!editingId) return;
+    // Bảng được vẽ lại: mở tiếp đúng món đang sửa, món đã xóa thì đóng
+    const row = [...rows].find((item) => item.dataset.rowId === editingId);
+    if (row) openEditor(row);
+    else closeEditor();
+  };
+
+  new MutationObserver(sync).observe(expenseBody, { childList: true });
+  if (actionsBar) {
+    new MutationObserver(syncTools).observe(actionsBar, { attributeFilter: ['class'] });
+  }
+  mobileQuery.addEventListener('change', sync);
+  backdrop.addEventListener('click', closeEditor);
+  // Sửa tới đâu, dòng phía sau cập nhật tới đó
+  ['input', 'click'].forEach((type) => {
+    expenseBody.addEventListener(type, (event) => {
+      const row = event.target.closest('.expense-item-row.is-editing:not(.is-closing)');
+      if (row && editingId) syncGhost(row);
+    });
+  });
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && editingId) closeEditor();
+  });
+  // Thêm dòng mới thì mở luôn bảng sửa để nhập
+  document.getElementById('add-item-row-btn')?.addEventListener('click', () => {
+    setTimeout(() => {
+      const rows = expenseBody.querySelectorAll('.expense-item-row');
+      if (mobileQuery.matches && rows.length) openEditor(rows[rows.length - 1]);
+    });
+  });
+  sync();
+}

@@ -526,6 +526,35 @@ function performRedo() {
   showToast('Đã làm lại');
 }
 
+// Nút Hoàn tác và mũi tên sắp xếp trên mobile (mobile.js) gửi sự kiện vào đây
+expenseTbody.addEventListener('expense-undo', () => {
+  if (undoStack.length === 0) {
+    showToast('Không có gì để hoàn tác');
+    return;
+  }
+  performUndo();
+});
+
+expenseTbody.addEventListener('expense-redo', () => {
+  if (redoStack.length === 0) {
+    showToast('Không có gì để làm lại');
+    return;
+  }
+  performRedo();
+});
+
+expenseTbody.addEventListener('row-move', (event) => {
+  if (!canUserEdit() || hasActiveExpenseFilter()) return;
+  const from = tableRows.findIndex((r) => r.id === event.detail.id);
+  const to = from + event.detail.delta;
+  if (from < 0 || to < 0 || to >= tableRows.length) return;
+  pushUndoSnapshot();
+  [tableRows[from], tableRows[to]] = [tableRows[to], tableRows[from]];
+  renderExpenseTable();
+  recomputeLiveSummary();
+  scheduleAutoSave();
+});
+
 function autoResizeTextarea(el) {
   if (!el) return;
   el.style.height = 'auto';
@@ -1138,14 +1167,18 @@ function renderFilterDropdown() {
     activeConsumerFilterId = '';
   }
 
+  // Mobile xếp 2 select một hàng nên dùng nhãn ngắn
+  const compact = window.matchMedia(
+    '(max-width: 719px) and (pointer: coarse)',
+  ).matches;
   populateMemberFilterSelect(
     payerFilterSelect,
-    'Người thanh toán: Tất cả',
+    compact ? 'Người trả' : 'Người thanh toán: Tất cả',
     activePayerFilterId,
   );
   populateMemberFilterSelect(
     consumerFilterSelect,
-    'Người dùng: Tất cả',
+    compact ? 'Người dùng' : 'Người dùng: Tất cả',
     activeConsumerFilterId,
   );
   updateFilterSummaryBanner();
@@ -1654,6 +1687,7 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow, canReorder) {
     );
   }
   tdConsumers.appendChild(triggerBtn);
+  if (canEdit) tdConsumers.appendChild(buildConsumerChips(row));
   tr.appendChild(tdConsumers);
 
   // Ghi chú (+ delete row button in edit mode)
@@ -1703,6 +1737,35 @@ function buildItemRowElement(row, sttNumber, canEdit, isLastRow, canReorder) {
   tr.appendChild(tdNote);
 
   return tr;
+}
+
+// Chạm tên để thêm/bớt người dùng (CSS chỉ hiện trên mobile)
+function buildConsumerChips(row) {
+  const wrap = document.createElement('div');
+  wrap.className = 'consumer-chips';
+  const selected = new Set(getValidConsumers(row));
+
+  getMembers().forEach((member) => {
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'consumer-chip';
+    chip.textContent = getMemberShortName(member.id);
+    chip.setAttribute('aria-pressed', String(selected.has(member.id)));
+    chip.addEventListener('click', () => {
+      pushUndoSnapshot();
+      const next = new Set(getValidConsumers(row));
+      if (next.has(member.id)) next.delete(member.id);
+      else next.add(member.id);
+      row.consumers = Array.from(next);
+      chip.setAttribute('aria-pressed', String(next.has(member.id)));
+      updateRowConsumerButtonInDom(row);
+      recomputeLiveSummary();
+      scheduleAutoSave();
+    });
+    wrap.appendChild(chip);
+  });
+
+  return wrap;
 }
 
 function buildPayerRowElement(row, clusterInfo, canEdit, canReorder) {
@@ -3602,7 +3665,24 @@ receiptViewerFrame.addEventListener('dblclick', () => {
   else setViewerScale(2);
 });
 
+// Chụm hai ngón để thu phóng trên màn hình cảm ứng
+const viewerPointers = new Map();
+let pinch = null;
+
+const pointerDistance = () => {
+  const [a, b] = [...viewerPointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+};
+
 receiptViewerFrame.addEventListener('pointerdown', (event) => {
+  if (event.pointerType === 'touch') {
+    viewerPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (viewerPointers.size === 2) {
+      pinch = { distance: pointerDistance() || 1, scale: viewerState.scale };
+      viewerState.isPanning = false;
+      return;
+    }
+  }
   if (viewerState.scale <= 1) return;
   viewerState.isPanning = true;
   viewerState.pointerId = event.pointerId;
@@ -3615,6 +3695,13 @@ receiptViewerFrame.addEventListener('pointerdown', (event) => {
 });
 
 receiptViewerFrame.addEventListener('pointermove', (event) => {
+  if (viewerPointers.has(event.pointerId)) {
+    viewerPointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    if (pinch && viewerPointers.size === 2) {
+      setViewerScale(pinch.scale * (pointerDistance() / pinch.distance));
+      return;
+    }
+  }
   if (!viewerState.isPanning || viewerState.pointerId !== event.pointerId)
     return;
   viewerState.x = viewerState.originX + (event.clientX - viewerState.startX);
@@ -3623,6 +3710,8 @@ receiptViewerFrame.addEventListener('pointermove', (event) => {
 });
 
 function endViewerPan(event) {
+  viewerPointers.delete(event.pointerId);
+  if (viewerPointers.size < 2) pinch = null;
   if (!viewerState.isPanning || viewerState.pointerId !== event.pointerId)
     return;
   viewerState.isPanning = false;
