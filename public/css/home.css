@@ -29,7 +29,7 @@
 }
 
 .app-view {
-  animation: viewFadeIn 0.22s ease;
+  animation: viewFadeIn 0.5s ease;
 }
 
 @keyframes viewFadeIn {
@@ -124,7 +124,7 @@
   align-items: center;
   gap: 8px;
   padding: 5px 14px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 0.8rem;
   font-weight: 600;
   color: #FEFEFE;
@@ -225,7 +225,7 @@
   justify-content: center;
   min-height: 38px;
   padding: 0 16px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid rgba(255, 255, 255, 0.34);
   background: rgba(255, 255, 255, 0.14);
   color: #FEFEFE;
@@ -247,7 +247,7 @@
   justify-content: center;
   min-height: 38px;
   padding: 0 16px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   background: #FEFEFE;
   color: #105EF5;
@@ -336,11 +336,6 @@
   flex-direction: column;
   gap: 10px;
   transition: border-color 0.15s ease, transform 0.15s ease;
-}
-
-.guide-card:hover {
-  border-color: var(--border-strong);
-  transform: translateY(-2px);
 }
 
 .guide-step-badge {
@@ -449,7 +444,7 @@
 .sample-avatar {
   width: 26px;
   height: 26px;
-  border-radius: 999px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   background: var(--primary-soft);
@@ -524,7 +519,7 @@
 .home-skel-eyebrow {
   width: 220px;
   height: 28px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .home-skel-join-box {
@@ -564,13 +559,13 @@
 .home-skel-cta-solid {
   width: 174px;
   height: 38px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .home-skel-cta-ghost {
   width: 152px;
   height: 38px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .home-skel-heading-group {
@@ -708,4 +703,42 @@
   width: 100%;
   height: 34px;
   border-radius: 8px;
+}
+
+/* ===== Hồ sơ: đổi email, mật khẩu ===== */
+.account-security {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.account-panel {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.account-panel summary {
+  min-height: 44px;
+  padding: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.account-form {
+  max-width: 420px;
+  padding: 0 12px 12px;
+}
+
+.account-form fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.account-form p {
+  margin: 0 0 10px;
 }

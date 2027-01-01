@@ -182,7 +182,7 @@
                     type="text"
                     maxlength="10"
                     autocomplete="off"
-                    placeholder="VD: 241005"
+                    placeholder="Nhập mã 6 ký tự"
                   />
                   <button
                     id="join-submit-btn"
@@ -355,7 +355,7 @@
             <div>
               <h2 id="recent-viewed-heading">Đã xem gần đây</h2>
               <p class="subtitle">
-                Mở lại nhanh các cuộc vui bạn vừa ghé trên thiết bị này.
+                Mở lại nhanh các cuộc vui vừa xem
               </p>
             </div>
             <button id="clear-recent-btn" class="btn btn-sm" type="button">
@@ -851,7 +851,7 @@
               class="form-control"
               type="text"
               required
-              placeholder="VD: 07112026 - SN cO"
+              placeholder="Nhập tên cuộc vui"
             />
           </div>
 
@@ -863,7 +863,7 @@
               id="trip-members-input"
               class="form-control"
               type="text"
-              placeholder="VD: Hương, Oanh, Nhật, Phương"
+              placeholder="Nhập tên, cách nhau dấu phẩy"
             />
             <span class="muted text-xs">
               Tên của bạn sẽ được thêm tự động đầu tiên. Mã cuộc vui tự sinh
@@ -963,7 +963,7 @@
                 type="text"
                 readonly
               />
-              <button type="button" id="copy-share-code-btn" class="btn">
+              <button type="button" id="copy-share-code-btn" class="btn copy-btn" title="Sao chép">
                 Sao chép
               </button>
             </div>
@@ -980,7 +980,7 @@
                 type="text"
                 readonly
               />
-              <button type="button" id="copy-share-link-btn" class="btn">
+              <button type="button" id="copy-share-link-btn" class="btn copy-btn" title="Sao chép">
                 Sao chép
               </button>
             </div>
@@ -1085,7 +1085,7 @@
                   class="form-control"
                   type="text"
                   required
-                  placeholder="VD: Cường"
+                  placeholder="Nhập tên gọi"
                 />
               </div>
 
@@ -1105,7 +1105,7 @@
                     class="form-control"
                     type="text"
                     inputmode="numeric"
-                    placeholder="0123456789"
+                    placeholder="Nhập số tài khoản"
                   />
                 </div>
 
@@ -1116,7 +1116,7 @@
                     name="bank_owner"
                     class="form-control uppercase-input"
                     type="text"
-                    placeholder="DO DUC CUONG"
+                    placeholder="Tên in trên tài khoản"
                   />
                 </div>
               </div>
@@ -1145,6 +1145,82 @@
                 Mẫu thử 50.000đ - SplitBill test QR
               </div>
             </aside>
+          </div>
+
+          <div class="account-security">
+            <details class="account-panel">
+              <summary>Đổi email</summary>
+              <form id="email-form" class="account-form">
+                <p id="email-form-note" class="muted text-sm"></p>
+                <fieldset id="email-fields">
+              <div class="form-group">
+                <label for="new_email">Email mới</label>
+                <input
+                  id="new_email"
+                  class="form-control"
+                  type="email"
+                  autocomplete="email"
+                  required
+                  placeholder="Nhập email"
+                />
+              </div>
+              <div class="form-group">
+                <label for="email_password">Mật khẩu hiện tại</label>
+                <input
+                  id="email_password"
+                  class="form-control"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  placeholder="Nhập mật khẩu"
+                />
+              </div>
+                  <button id="save-email-btn" class="btn btn-primary" type="submit">Lưu email</button>
+                </fieldset>
+              </form>
+            </details>
+
+            <details class="account-panel">
+              <summary id="password-summary">Đổi mật khẩu</summary>
+              <form id="password-form" class="account-form">
+                <div id="current-password-group">
+              <div class="form-group">
+                <label for="current_password">Mật khẩu hiện tại</label>
+                <input
+                  id="current_password"
+                  class="form-control"
+                  type="password"
+                  autocomplete="current-password"
+                  required
+                  placeholder="Nhập mật khẩu"
+                />
+              </div>
+                </div>
+              <div class="form-group">
+                <label for="new_password">Mật khẩu mới</label>
+                <input
+                  id="new_password"
+                  class="form-control"
+                  type="password"
+                  autocomplete="new-password"
+                  required
+                  placeholder="Ít nhất 6 ký tự"
+                />
+              </div>
+              <div class="form-group">
+                <label for="confirm_password">Nhập lại mật khẩu mới</label>
+                <input
+                  id="confirm_password"
+                  class="form-control"
+                  type="password"
+                  autocomplete="new-password"
+                  required
+                  placeholder="Nhập lại mật khẩu"
+                />
+              </div>
+                <button id="save-password-btn" class="btn btn-primary" type="submit">Lưu mật khẩu</button>
+              </form>
+            </details>
           </div>
         </div>
       </div>

@@ -308,3 +308,58 @@ export async function updateAccountProfile(
   await updateRow(ACCOUNTS_TAB, existing._rowIndex, ACCOUNTS_HEADERS, toSheetRecord(updated));
   return updated;
 }
+
+async function requireAccount(accountId) {
+  const existing = await findAccountById(accountId);
+  if (!existing) throw createHttpError('Không tìm thấy tài khoản', 404);
+  return existing;
+}
+
+export async function updateAccountPassword(
+  accountId,
+  { current_password, new_password, confirm_password } = {}
+) {
+  const existing = await requireAccount(accountId);
+  const nextPassword = String(new_password || '');
+
+  // Tài khoản tạo bằng Google chưa có mật khẩu thì được đặt luôn
+  if (existing.password_hash && !verifyPassword(String(current_password || ''), existing.password_hash)) {
+    throw createHttpError('Mật khẩu hiện tại không đúng', 400);
+  }
+  if (nextPassword.length < 6) {
+    throw createHttpError('Mật khẩu phải có ít nhất 6 ký tự', 400);
+  }
+  if (nextPassword !== String(confirm_password || '')) {
+    throw createHttpError('Mật khẩu xác nhận không khớp', 400);
+  }
+
+  const updated = { ...existing, password_hash: hashPassword(nextPassword) };
+  await updateRow(ACCOUNTS_TAB, existing._rowIndex, ACCOUNTS_HEADERS, toSheetRecord(updated));
+  return updated;
+}
+
+export async function updateAccountEmail(accountId, { email, current_password } = {}) {
+  const existing = await requireAccount(accountId);
+  const nextEmail = String(email || '').trim().toLowerCase();
+
+  if (!existing.password_hash) {
+    throw createHttpError('Hãy đặt mật khẩu trước khi đổi email', 400);
+  }
+  if (!verifyPassword(String(current_password || ''), existing.password_hash)) {
+    throw createHttpError('Mật khẩu hiện tại không đúng', 400);
+  }
+  if (!EMAIL_REGEX.test(nextEmail)) {
+    throw createHttpError('Địa chỉ email không hợp lệ', 400);
+  }
+  if (nextEmail === existing.email) {
+    throw createHttpError('Email mới trùng với email hiện tại', 400);
+  }
+  const taken = await findAccountByEmail(nextEmail);
+  if (taken && taken.account_id !== existing.account_id) {
+    throw createHttpError('Email này đã được dùng cho tài khoản khác', 409);
+  }
+
+  const updated = { ...existing, email: nextEmail };
+  await updateRow(ACCOUNTS_TAB, existing._rowIndex, ACCOUNTS_HEADERS, toSheetRecord(updated));
+  return updated;
+}

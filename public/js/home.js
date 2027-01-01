@@ -1,4 +1,5 @@
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './api.js';
+import { startBusy, playLeave } from './busy.js';
 import { VIETNAM_BANKS, buildVietQrUrl } from './banks.js';
 import { initThemeToggle, transitionTheme, getPreferredTheme } from './theme.js';
 import { enhanceDialog, openModal, closeModal } from './dialog.js';
@@ -511,6 +512,7 @@ function buildTripCompact(trip, summary) {
 function createTripSummaryCard(trip) {
   const card = document.createElement('article');
   card.className = 'trip-summary-card';
+  card.dataset.tripCode = trip.trip_code;
 
   const summary = trip.summary || {
     totalSpent: 0,
@@ -873,7 +875,7 @@ createForm.addEventListener('submit', async (event) => {
     .map((s) => s.trim())
     .filter(Boolean);
 
-  createSubmitBtn.disabled = true;
+  const done = startBusy(createSubmitBtn, 'Đang tạo');
   try {
     const res = await apiPost('/api/trips', {
       title,
@@ -883,7 +885,7 @@ createForm.addEventListener('submit', async (event) => {
     closeModal(createDialog);
     tripsLoaded = false;
 
-    if (activeTab === 'home' && res?.trip?.trip_code) {
+    if (res?.trip?.trip_code) {
       window.location.href = `/trip.html?code=${encodeURIComponent(res.trip.trip_code)}`;
       return;
     }
@@ -893,7 +895,7 @@ createForm.addEventListener('submit', async (event) => {
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
-    createSubmitBtn.disabled = false;
+    done();
   }
 });
 
@@ -1000,7 +1002,7 @@ function openDeleteModal(trip) {
 confirmDeleteBtn.addEventListener('click', async () => {
   if (!pendingDeleteTrip) return;
   const target = pendingDeleteTrip;
-  confirmDeleteBtn.disabled = true;
+  const done = startBusy(confirmDeleteBtn, 'Đang xóa');
   try {
     await apiDelete(`/api/trips/code/${encodeURIComponent(target.trip_code)}`);
     closeModal(deleteDialog);
@@ -1010,6 +1012,7 @@ confirmDeleteBtn.addEventListener('click', async () => {
       if (target.trip_id && t.trip_id) return t.trip_id !== target.trip_id;
       return t.trip_code !== target.trip_code;
     });
+    await playLeave(tripsGrid.querySelector(`[data-trip-code="${CSS.escape(target.trip_code)}"]`));
     renderTrips();
 
     try {
@@ -1027,7 +1030,7 @@ confirmDeleteBtn.addEventListener('click', async () => {
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
-    confirmDeleteBtn.disabled = false;
+    done();
   }
 });
 
@@ -1075,6 +1078,7 @@ function fillProfileForm(account) {
 
 function openProfileModal() {
   if (currentAccount) fillProfileForm(currentAccount);
+  syncAccountForms();
   openModal(profileDialog);
 }
 
@@ -1132,9 +1136,72 @@ function renderHeader(account) {
   positionNavIndicator({ animate: false });
 }
 
+// ===== Đổi email, mật khẩu =====
+const emailForm = document.getElementById('email-form');
+const passwordForm = document.getElementById('password-form');
+const emailFields = document.getElementById('email-fields');
+const emailFormNote = document.getElementById('email-form-note');
+
+function syncAccountForms() {
+  const hasPassword = Boolean(currentAccount?.has_password);
+  emailForm.reset();
+  passwordForm.reset();
+  emailFields.disabled = !hasPassword;
+  emailFormNote.textContent = hasPassword
+    ? 'Sau khi đổi, đăng nhập Google bằng email cũ sẽ tạo tài khoản mới'
+    : 'Hãy đặt mật khẩu trước khi đổi email';
+  document.getElementById('password-summary').textContent = hasPassword
+    ? 'Đổi mật khẩu'
+    : 'Đặt mật khẩu';
+  document.getElementById('current-password-group').hidden = !hasPassword;
+  document.getElementById('current_password').required = hasPassword;
+  accountEmailHint.textContent = currentAccount?.email || '';
+}
+
+async function submitAccountForm(button, url, body, message) {
+  const done = startBusy(button, 'Đang lưu');
+  try {
+    const res = await apiPut(url, body);
+    currentAccount = res.account;
+    syncAccountForms();
+    showToast(message);
+  } catch (err) {
+    showToast(err.message, 'error');
+  } finally {
+    done();
+  }
+}
+
+emailForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  submitAccountForm(
+    document.getElementById('save-email-btn'),
+    '/api/auth/email',
+    {
+      email: document.getElementById('new_email').value,
+      current_password: document.getElementById('email_password').value,
+    },
+    'Đã đổi email',
+  );
+});
+
+passwordForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  submitAccountForm(
+    document.getElementById('save-password-btn'),
+    '/api/auth/password',
+    {
+      current_password: document.getElementById('current_password').value,
+      new_password: document.getElementById('new_password').value,
+      confirm_password: document.getElementById('confirm_password').value,
+    },
+    'Đã lưu mật khẩu',
+  );
+});
+
 profileForm.addEventListener('submit', async (event) => {
   event.preventDefault();
-  saveProfileBtn.disabled = true;
+  const done = startBusy(saveProfileBtn, 'Đang lưu');
   try {
     const res = await apiPut('/api/auth/profile', {
       display_name: displayNameInput.value.trim(),
@@ -1150,7 +1217,7 @@ profileForm.addEventListener('submit', async (event) => {
   } catch (err) {
     showToast(err.message, 'error');
   } finally {
-    saveProfileBtn.disabled = false;
+    done();
   }
 });
 
@@ -1174,7 +1241,7 @@ joinForm.addEventListener('submit', async (event) => {
     return;
   }
 
-  joinSubmitBtn.disabled = true;
+  const done = startBusy(joinSubmitBtn, 'Đang mở');
   joinError.classList.add('hidden');
   try {
     await apiGet(`/api/trips/code/${encodeURIComponent(code)}`);
@@ -1183,7 +1250,7 @@ joinForm.addEventListener('submit', async (event) => {
     joinError.textContent = err.message || 'Không tìm thấy cuộc vui với mã này.';
     joinError.classList.remove('hidden');
   } finally {
-    joinSubmitBtn.disabled = false;
+    done();
   }
 });
 

@@ -201,8 +201,6 @@
           <form id="edit-trip-title-form" class="trip-title-edit-form hidden">
             <label class="visually-hidden" for="edit-trip-title-input">Tên cuộc vui</label>
             <input id="edit-trip-title-input" class="form-control trip-title-edit-input" type="text" maxlength="120" required />
-            <button id="save-trip-title-btn" class="btn btn-primary btn-sm" type="submit">Lưu</button>
-            <button id="cancel-trip-title-btn" class="btn btn-sm" type="button">Hủy</button>
           </form>
           <div class="trip-meta">
             <span id="trip-code-pill" class="code-pill"></span>
@@ -256,14 +254,14 @@
                 class="form-control filter-select"
                 aria-label="Lọc theo người thanh toán"
               >
-                <option value="">Người thanh toán: Tất cả</option>
+                <option value="">Người thanh toán</option>
               </select>
               <select
                 id="consumer-filter-select"
                 class="form-control filter-select"
                 aria-label="Lọc theo người dùng"
               >
-                <option value="">Người dùng: Tất cả</option>
+                <option value="">Người dùng</option>
               </select>
             </div>
 
@@ -386,7 +384,7 @@
           <label class="meta-label" for="share-code-value">Mã cuộc vui</label>
           <div class="copy-field">
             <input id="share-code-value" class="form-control share-code-big" type="text" readonly />
-            <button type="button" id="copy-share-code-btn" class="btn">Sao chép</button>
+            <button type="button" id="copy-share-code-btn" class="btn copy-btn" title="Sao chép">Sao chép</button>
           </div>
         </div>
 
@@ -394,7 +392,7 @@
           <label class="meta-label" for="share-link-value">Liên kết chia sẻ</label>
           <div class="copy-field">
             <input id="share-link-value" class="form-control" type="text" readonly />
-            <button type="button" id="copy-share-link-btn" class="btn">Sao chép</button>
+            <button type="button" id="copy-share-link-btn" class="btn copy-btn" title="Sao chép">Sao chép</button>
           </div>
         </div>
       </div>
@@ -429,12 +427,12 @@
 
         <div class="form-group mb-0">
           <label for="member-bank-account">Số tài khoản</label>
-          <input id="member-bank-account" class="form-control" type="text" inputmode="numeric" placeholder="0123456789" />
+          <input id="member-bank-account" class="form-control" type="text" inputmode="numeric" placeholder="Nhập số tài khoản" />
         </div>
 
         <div class="form-group mb-0">
           <label for="member-bank-owner">Tên chủ tài khoản</label>
-          <input id="member-bank-owner" class="form-control uppercase-input" type="text" placeholder="NGUYEN VAN A" />
+          <input id="member-bank-owner" class="form-control uppercase-input" type="text" placeholder="Tên in trên tài khoản" />
         </div>
       </div>
 
@@ -515,22 +513,20 @@
               </div>
               <div class="qr-detail-item qr-detail-account-item">
                 <div class="qr-detail-main-row">
-                  <span class="qr-detail-label">Số tài khoản</span>
+                  <span class="qr-detail-label">Số TK</span>
                   <div class="qr-detail-actions">
-                    <span id="qr-account-label" class="qr-detail-value"></span>
-                    <button type="button" id="copy-qr-account-btn" class="btn btn-sm">Sao chép</button>
+                    <span id="qr-account-label" class="qr-detail-value qr-copy-value" role="button" tabindex="0" title="Nhấp đúp để sao chép"></span>
                   </div>
                 </div>
                 <div id="qr-owner-row" class="qr-detail-owner-row hidden">
-                  <span class="qr-detail-owner-caption">Chủ tài khoản</span>
+                  <span class="qr-detail-owner-caption">Tên TK</span>
                   <span id="qr-owner-label" class="qr-detail-owner-value"></span>
                 </div>
               </div>
               <div class="qr-detail-item">
                 <span class="qr-detail-label">Số tiền</span>
                 <div class="qr-detail-actions">
-                  <span id="qr-amount-label" class="qr-detail-value"></span>
-                  <button type="button" id="copy-qr-amount-btn" class="btn btn-sm">Sao chép</button>
+                  <span id="qr-amount-label" class="qr-detail-value qr-copy-value" role="button" tabindex="0" title="Nhấp đúp để sao chép"></span>
                 </div>
               </div>
             </div>
@@ -592,7 +588,7 @@
               <div class="scan-meta-row">
                 <div class="form-group mb-0">
                   <label for="scan-store-input">Cửa hàng / hóa đơn</label>
-                  <input id="scan-store-input" class="form-control" type="text" placeholder="VD: WinMart" />
+                  <input id="scan-store-input" class="form-control" type="text" placeholder="Tên cửa hàng" />
                 </div>
                 <div class="form-group mb-0">
                   <label for="scan-payer-select">Người thanh toán</label>

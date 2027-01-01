@@ -38,7 +38,15 @@ body:has(> .topbar) {
 }
 
 .toast {
-  bottom: calc(20px + env(safe-area-inset-bottom));
+  top: calc(68px + env(safe-area-inset-top));
+  bottom: auto;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 9px 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.8rem;
+  line-height: 1.4;
+  transform: translateX(-50%) translateY(-14px);
 }
 
 /* ===== Chữ ô nhập từ 16px để iOS không tự phóng to ===== */
@@ -152,6 +160,54 @@ html body
   display: none;
 }
 
+/* Nút quay lại của trang chi tiết chiếm một cột hẹp bên trái */
+.tabbar.has-back {
+  --back: 56px;
+  grid-template-columns: var(--back);
+}
+
+.tabbar-back {
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+}
+
+.tabbar-back:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -4px;
+}
+
+/* ===== Quay lại: trang cũ trượt ra phải, trang đích trượt vào từ trái ===== */
+html:is(.slide-back-out, .slide-back-in) body {
+  overflow-x: clip;
+}
+
+html.slide-back-out body > :is(header, main) {
+  animation: slide-back-out 250ms ease-in forwards;
+}
+
+html.slide-back-in body > :is(header, main) {
+  animation: slide-back-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slide-back-out {
+  to {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-back-in {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.slide-back-in body > :is(header, main) {
+    animation: none;
+  }
+}
+
 .tabbar-item {
   display: flex;
   flex-direction: column;
@@ -175,7 +231,7 @@ html body
   place-items: center;
   width: 52px;
   height: 30px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .tabbar-item[aria-current] {
@@ -197,10 +253,6 @@ body:has(> .tabbar) {
 
 body:has(> .tabbar) :is(.container, .home-container) {
   padding-bottom: 24px;
-}
-
-body:has(> .tabbar) .toast {
-  bottom: calc(var(--above-tabbar) + 56px);
 }
 
 body:has(> .tabbar) .receipt-mini-widget {
@@ -229,7 +281,7 @@ body[data-mtab] #open-receipt-scan-btn {
   z-index: 35;
   min-height: 48px;
   padding: 0 20px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   box-shadow: var(--shadow-md);
 }
 
@@ -255,26 +307,10 @@ body[data-mtab] .sticky-col .table-wrapper {
   max-block-size: none;
 }
 
-/* ===== VietQR: nút sao chép chỉ còn icon (chữ vẫn giữ cho trình đọc màn hình) ===== */
-#copy-qr-account-btn,
-#copy-qr-amount-btn {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
+/* ===== Nút sao chép đủ cỡ chạm ===== */
+.copy-btn {
   width: var(--tap);
-  padding: 0;
-  font-size: 0;
-}
-
-#copy-qr-account-btn::before,
-#copy-qr-amount-btn::before {
-  content: "";
-  width: 18px;
-  height: 18px;
-  background: currentColor;
-  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15H4V5a1 1 0 0 1 1-1h10v1'/%3E%3C/svg%3E")
-    center / contain no-repeat;
+  height: var(--tap);
 }
 
 /* ===== Trang chi tiết: giờ cùng dòng với vai trò, Chia sẻ dàn cả dòng ===== */
@@ -398,18 +434,6 @@ body[data-mtab] .sticky-col .table-wrapper {
   gap: 6px;
 }
 
-/* ===== Bộ lọc chi tiêu: 2 select một hàng, ô tìm ở dòng 2 ===== */
-.filter-controls .filter-select {
-  flex: 1 1 0;
-  min-width: 0;
-  max-width: none;
-}
-
-.filter-controls .filter-search-input {
-  order: 2;
-  flex-basis: 100%;
-}
-
 /* ===== Thẻ gần đây: bỏ mã, giờ và ngày chung một dòng ===== */
 .recent-chip-card .code-pill,
 .recent-chip-sep {
@@ -451,14 +475,13 @@ body:has(.trips-date-popover:not(.hidden))::after {
 
 /* ===== Dropdown dạng sheet ===== */
 .select-sheet {
-  width: 100%;
-  max-width: 100%;
+  width: calc(100% - 24px);
+  max-width: 420px;
   max-height: 70dvh;
-  margin: auto 0 0;
-  padding: 16px 12px calc(12px + env(safe-area-inset-bottom));
+  margin: auto;
+  padding: 16px 12px 12px;
   border: 1px solid var(--border);
-  border-bottom: 0;
-  border-radius: 20px 20px 0 0;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
   overscroll-behavior: contain;
@@ -588,7 +611,7 @@ body:has(.trips-date-popover:not(.hidden))::after {
   border-bottom: 1px solid var(--border);
 }
 
-.expense-table.expense-table tbody .expense-item-row:not(.is-editing) > td:not(.row-summary, .col-move),
+.expense-table.expense-table tbody .expense-item-row:not(.is-editing) > td:not(.row-summary),
 .expense-table.expense-table tbody .expense-item-row.is-editing > .row-summary,
 .expense-table.expense-table tbody .expense-item-row > .col-stt {
   display: none;
@@ -655,25 +678,29 @@ body.is-row-editing {
 
 .expense-table tbody tr.expense-item-row.is-editing {
   position: fixed;
-  inset: auto 0 0;
+  top: calc(var(--vv-top, 0px) + var(--vvh, 100dvh) / 2);
+  right: 12px;
+  left: 12px;
+  translate: 0 -50%;
   z-index: 70;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 10px;
-  max-height: 85dvh;
+  max-height: calc(var(--vvh, 100dvh) - 24px);
   overflow-y: auto;
   overscroll-behavior: contain;
-  padding: 16px 16px calc(16px + env(safe-area-inset-bottom));
+  padding: 16px;
   border: 1px solid var(--border-strong);
-  border-radius: 16px 16px 0 0;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  animation: row-editor-in 260ms cubic-bezier(0.22, 1, 0.36, 1);
+  animation: row-editor-in 500ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @keyframes row-editor-in {
   from {
-    transform: translateY(100%);
+    opacity: 0;
+    transform: scale(0.96);
   }
 }
 
@@ -767,7 +794,7 @@ body.is-row-editing {
   min-height: var(--tap);
   padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
   font: inherit;
@@ -861,6 +888,7 @@ body.is-row-editing {
 
 /* ===== Bảng rà soát khi quét hóa đơn ===== */
 .scan-items-wrapper {
+  max-height: none;
   overflow: visible;
   border: 0;
 }
@@ -942,89 +970,63 @@ body.is-row-editing {
   margin-bottom: 4px;
 }
 
-.table-tools[hidden],
-.col-move,
-.expense-table.expense-table tbody tr td.col-move {
+.table-tools[hidden] {
   display: none;
 }
 
-.table-tools [aria-pressed="true"] {
-  border-color: var(--primary);
-  color: var(--primary-soft-text);
-}
-
-.is-reordering .expense-table.expense-table tbody tr td.col-move {
-  display: flex;
-  flex: 0 0 auto;
-  order: 5;
-  gap: 4px;
-}
-
-.is-reordering .expense-table tbody tr.expense-item-row:not(.is-editing) {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.is-reordering .expense-item-row:not(.is-editing) > .row-summary {
-  flex: 1 1 0;
-}
-
-.is-reordering .row-summary-btn {
-  pointer-events: none;
-}
-
-.is-reordering .expense-payer-row :is(.payer-right-wrap, .payer-drag-handle) {
-  display: none;
-}
-
-.row-move {
-  min-width: var(--tap);
-  min-height: var(--tap);
-  border: 1px solid var(--border-strong);
-  border-radius: 10px;
-  background: var(--surface);
-  color: var(--text);
-  font: inherit;
-  font-size: 1.1rem;
+.table-tools-hint {
+  margin-right: auto;
+  align-self: center;
+  color: var(--muted);
+  font-size: 0.75rem;
 }
 
 .payer-drag-handle {
   display: none;
 }
 
-/* ===== Hộp thoại thành bottom sheet ===== */
+/* ===== Hộp thoại giữa màn hình ===== */
 html dialog.app-dialog.app-dialog,
 .select-sheet {
-  width: 100%;
-  max-width: 100%;
-  margin: auto 0 0;
-  border-bottom: 0;
-  border-radius: 20px 20px 0 0;
-  transform: translateY(100%);
+  top: var(--vv-top, 0px);
+  bottom: auto;
+  height: fit-content;
+  margin: auto;
+  opacity: 0;
+  transform: scale(0.96);
   animation: none;
   transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    overlay 220ms allow-discrete,
-    display 220ms allow-discrete;
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 500ms,
+    overlay 500ms allow-discrete,
+    display 500ms allow-discrete;
+}
+
+/* Khoảng căn giữa chính là phần màn hình còn nhìn thấy */
+html dialog.app-dialog.app-dialog,
+.select-sheet {
+  bottom: calc(100% - var(--vv-top, 0px) - var(--vvh, 100%));
 }
 
 html dialog.app-dialog.app-dialog {
-  max-height: 92dvh;
+  width: calc(100% - 24px);
+  max-height: calc(var(--vvh, 100dvh) - 24px);
+  border-radius: var(--radius-lg);
   overscroll-behavior: contain;
 }
 
 html dialog.app-dialog.app-dialog[open],
 .select-sheet[open] {
+  opacity: 1;
   transform: none;
   animation: none;
-  transition-duration: 320ms;
 }
 
 @starting-style {
   html dialog.app-dialog.app-dialog[open],
   .select-sheet[open] {
-    transform: translateY(100%);
+    opacity: 0;
+    transform: scale(0.96);
   }
 }
 
@@ -1033,9 +1035,9 @@ html dialog.app-dialog.app-dialog::backdrop,
   opacity: 0;
   animation: none;
   transition:
-    opacity 220ms,
-    overlay 220ms allow-discrete,
-    display 220ms allow-discrete;
+    opacity 500ms,
+    overlay 500ms allow-discrete,
+    display 500ms allow-discrete;
 }
 
 html dialog.app-dialog.app-dialog[open]::backdrop,
@@ -1065,23 +1067,27 @@ html dialog.app-dialog.app-dialog[open]::backdrop,
 
 .app-dialog .dialog-footer {
   bottom: 0;
-  padding-bottom: calc(14px + env(safe-area-inset-bottom));
+}
+
+.receipt-dialog .dialog-footer {
+  position: static;
 }
 
 /* ===== Chuyển động ===== */
 .expense-table tbody tr.expense-item-row.is-editing.is-closing {
-  animation: row-editor-out 200ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: row-editor-out 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
   pointer-events: none;
 }
 
 @keyframes row-editor-out {
   to {
-    transform: translateY(100%);
+    opacity: 0;
+    transform: scale(0.96);
   }
 }
 
 .row-editor-backdrop:not([hidden]) {
-  animation: backdrop-fade 220ms ease;
+  animation: backdrop-fade 500ms ease;
 }
 
 @keyframes backdrop-fade {
@@ -1093,8 +1099,8 @@ html dialog.app-dialog.app-dialog[open]::backdrop,
 .tabbar-indicator {
   position: absolute;
   top: calc((var(--tabbar-h) - 48px) / 2);
-  left: env(safe-area-inset-left);
-  width: calc((100% - env(safe-area-inset-left) - env(safe-area-inset-right)) / var(--tabs));
+  left: calc(env(safe-area-inset-left) + var(--back, 0px));
+  width: calc((100% - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--back, 0px)) / var(--tabs));
   height: 30px;
   transform: translateX(calc(var(--tab) * 100%));
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);
@@ -1107,7 +1113,7 @@ html dialog.app-dialog.app-dialog[open]::backdrop,
   width: 52px;
   height: 100%;
   margin: 0 auto;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: var(--primary-soft);
 }
 
@@ -1123,7 +1129,7 @@ html dialog.app-dialog.app-dialog[open]::backdrop,
   background: none;
 }
 
-:is(.btn, .icon-btn, .tabbar-item, .trip-summary-card, .recent-chip, .row-move, .qty-step, .consumer-chip):active {
+:is(.btn, .icon-btn, .tabbar-item, .trip-summary-card, .recent-chip, .qty-step, .consumer-chip):active {
   scale: 0.97;
   transition: scale 120ms;
 }
@@ -1141,7 +1147,7 @@ html dialog.app-dialog.app-dialog[open]::backdrop,
     animation: none;
   }
 
-  :is(.btn, .icon-btn, .tabbar-item, .trip-summary-card, .recent-chip, .row-move, .qty-step, .consumer-chip):active {
+  :is(.btn, .icon-btn, .tabbar-item, .trip-summary-card, .recent-chip, .qty-step, .consumer-chip):active {
     scale: none;
   }
 }
@@ -1264,34 +1270,566 @@ html dialog.app-dialog.app-dialog[open]::backdrop,
   display: none;
 }
 
-html dialog.app-dialog.app-dialog:has(.share-delete-btn) {
-  width: calc(100% - 24px);
-  margin: auto;
+/* ===== Thống kê: mỗi người một dòng, chạm để xem ===== */
+.settlement-table.settlement-table,
+.settlement-table.settlement-table tbody,
+.settlement-table.settlement-table tfoot {
+  display: block;
+  min-width: 0;
+}
+
+.settlement-table.settlement-table thead {
+  display: none;
+}
+
+.settlement-table.settlement-table tr {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  column-gap: 10px;
+  padding: 4px 10px;
   border-bottom: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  opacity: 0;
-  transform: scale(0.96);
-  transition:
-    transform 220ms cubic-bezier(0.22, 1, 0.36, 1),
-    opacity 220ms,
-    overlay 220ms allow-discrete,
-    display 220ms allow-discrete;
 }
 
-html dialog.app-dialog.app-dialog:has(.share-delete-btn)[open] {
-  opacity: 1;
-  transform: none;
+.settlement-table.settlement-table tbody tr:last-child {
+  border-bottom: 0;
 }
 
-@starting-style {
-  html dialog.app-dialog.app-dialog:has(.share-delete-btn)[open] {
+.settlement-table.settlement-table :is(th, td) {
+  position: static;
+  display: block;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.settlement-table.settlement-table tr > th {
+  grid-area: 1 / 1;
+  min-width: 0;
+  text-align: left;
+}
+
+.settlement-table.settlement-table tbody .member-name-wrap::after {
+  content: "";
+  flex-shrink: 0;
+  width: 6px;
+  height: 6px;
+  border: solid var(--muted);
+  border-width: 0 2px 2px 0;
+  rotate: 45deg;
+  transition: rotate 200ms;
+}
+
+.settlement-table.settlement-table tbody tr.is-open .member-name-wrap::after {
+  rotate: 225deg;
+}
+
+.settlement-table.settlement-table tbody td:nth-child(4) {
+  grid-area: 1 / 2;
+}
+
+.settlement-table.settlement-table tr > td:nth-child(5) {
+  grid-area: 1 / 3;
+  justify-self: end;
+  min-width: 112px;
+  text-align: right;
+}
+
+.settlement-table.settlement-table tbody td:is(:nth-child(4), :nth-child(5))::before,
+.settlement-table.settlement-table tfoot td::before {
+  content: none;
+}
+
+.settlement-table.settlement-table tbody td:is(:nth-child(2), :nth-child(3), .col-detail) {
+  display: none;
+  grid-column: 1 / -1;
+}
+
+.settlement-table.settlement-table tbody tr.is-open td:is(:nth-child(2), :nth-child(3)) {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+  animation: stat-open 200ms ease;
+}
+
+.settlement-table.settlement-table tbody tr.is-open td:nth-child(2)::before {
+  content: var(--label-2);
+  color: var(--muted);
+}
+
+.settlement-table.settlement-table tbody tr.is-open td:nth-child(3)::before {
+  content: var(--label-3);
+  color: var(--muted);
+}
+
+.settlement-table.settlement-table tbody tr.is-open td.col-detail {
+  display: block;
+  padding: 4px 0 8px;
+  animation: stat-open 200ms ease;
+}
+
+.col-detail .btn {
+  width: 100%;
+}
+
+.settlement-table.settlement-table tfoot tr {
+  min-height: var(--tap);
+}
+
+.settlement-table.settlement-table tfoot td:nth-child(2) {
+  grid-area: 1 / 2;
+}
+
+.settlement-table.settlement-table tfoot td:is(:nth-child(3), :nth-child(4)) {
+  display: none;
+}
+
+@keyframes stat-open {
+  from {
     opacity: 0;
-    transform: scale(0.96);
+    translate: 0 -4px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html dialog.app-dialog.app-dialog:has(.share-delete-btn) {
-    transition: none;
+  .settlement-table.settlement-table tbody tr.is-open td {
+    animation: none;
   }
+}
+
+/* ===== Khung chờ tải theo bố cục điện thoại ===== */
+/* Trang chủ */
+.home-skel-hero {
+  padding: 20px;
+  gap: 20px;
+}
+
+.home-skel-cta-row {
+  flex-wrap: nowrap;
+  align-self: stretch;
+  justify-self: stretch;
+  width: 100%;
+}
+
+.home-skel-cta-solid,
+.home-skel-cta-ghost {
+  flex: 1 1 0;
+  width: auto;
+  min-width: 0;
+  height: var(--tap);
+}
+
+.home-skel-highlights {
+  grid-template-columns: 1fr;
+}
+
+/* Cuộc vui của bạn */
+.trips-skel-head {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.trips-skel-create-btn {
+  width: 100%;
+  height: var(--tap);
+}
+
+.trips-skel-toolbar {
+  gap: 8px;
+}
+
+.trips-skel-pills {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  width: 100%;
+}
+
+.trips-skel-select,
+.trips-skel-select-sm,
+.trips-skel-search {
+  width: auto;
+  height: var(--tap);
+}
+
+.trips-skel-date-btn {
+  width: var(--tap);
+  height: var(--tap);
+}
+
+.trip-skeleton-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "title total"
+    "meta status"
+    "foot foot";
+  align-items: center;
+  gap: 10px;
+  padding: 14px 12px;
+}
+
+.trip-skeleton-card :is(.trip-summary-head, .trip-summary-title-row, .trip-skel-badges) {
+  display: contents;
+}
+
+.trip-skeleton-card :is(.trip-stat-strip, .trip-summary-actions) {
+  display: none;
+}
+
+.trip-skel-title {
+  grid-area: title;
+  width: 60%;
+  height: 16px;
+}
+
+.trip-skel-code {
+  grid-area: total;
+  width: 76px;
+  height: 16px;
+}
+
+.trip-skel-badges .trip-skel-badge:first-child {
+  grid-area: meta;
+  width: 70%;
+  height: 12px;
+}
+
+.trip-skel-badges .trip-skel-badge:last-child {
+  grid-area: status;
+  width: 56px;
+  height: 12px;
+}
+
+.trip-skeleton-card .trip-summary-foot {
+  grid-area: foot;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.trip-skel-time {
+  height: 11px;
+}
+
+/* Chi tiết cuộc vui: tab Chi tiêu */
+.trip-skel-subbar {
+  justify-content: flex-start;
+  gap: 10px 8px;
+}
+
+.trip-skel-subbar :is(.trip-skel-subbar-left, .trip-skel-subbar-right) {
+  display: contents;
+}
+
+.trip-skel-subbar-title {
+  flex-basis: 100%;
+  max-width: 220px;
+}
+
+.trip-skel-updated {
+  margin-left: auto;
+}
+
+.trip-skel-share-btn {
+  width: 100%;
+  height: var(--tap);
+}
+
+.trip-skel-grid > .trip-col:nth-child(2),
+.trip-skel-toolbar-right .trip-skel-btn-md {
+  display: none;
+}
+
+.trip-loading-skeleton .card {
+  padding: 14px 12px;
+}
+
+.trip-skel-filters {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.trip-skel-filters :is(.trip-skel-select, .trip-skel-search) {
+  width: auto;
+  min-width: 0;
+  height: var(--tap);
+}
+
+.trip-skel-filters .trip-skel-search {
+  order: 1;
+  grid-column: 1 / -1;
+}
+
+.trip-skel-table {
+  border: 0;
+  background: none;
+}
+
+.trip-skel-row {
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 10px;
+  padding: 12px 8px;
+}
+
+.trip-skel-row :is(.trip-skel-cell-stt, .trip-skel-cell-users) {
+  display: none;
+}
+
+.trip-skel-row .trip-skel-cell-name {
+  grid-area: 1 / 1;
+  width: 62%;
+}
+
+.trip-skel-row .trip-skel-cell-num {
+  grid-area: 2 / 1;
+  width: 48%;
+  height: 11px;
+}
+
+.trip-skel-row .trip-skel-cell-num ~ .trip-skel-cell-num {
+  grid-area: 1 / 2;
+  width: 72px;
+  height: 14px;
+}
+
+.trip-skel-payer-row {
+  margin-top: 8px;
+  border-radius: var(--radius);
+}
+
+.trip-skel-payer-label {
+  width: 140px;
+  height: 28px;
+}
+
+/* ===== Khung sửa món: tổng tiền ở trên, Xóa món cạnh Xong ===== */
+.qty-step {
+  border-radius: 0;
+}
+
+.row-editor-delete {
+  display: none;
+}
+
+.expense-table.expense-table tbody .is-editing > .col-total {
+  flex-wrap: wrap;
+  row-gap: 12px;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.is-editing .col-total .cell-total-text {
+  flex-basis: 100%;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}
+
+.is-editing .row-editor-delete {
+  display: block;
+  min-height: var(--tap);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--err-text);
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.expense-table .is-editing .row-del-btn {
+  display: none;
+}
+
+/* Các nút biểu tượng chỉ có trên điện thoại */
+html body :is(.history-btn, .qty-step) {
+  border-radius: 0;
+}
+
+/* ===== Giữ và kéo ===== */
+.expense-table tbody tr[data-row-id]:not(.is-editing) {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.expense-table tbody tr.is-lifted {
+  position: relative;
+  z-index: 20;
+  outline: 2px solid var(--primary);
+  background: var(--surface);
+  box-shadow: var(--shadow-md);
+  opacity: 0.95;
+}
+
+.expense-table tbody tr.drop-before {
+  box-shadow: 0 -3px 0 var(--primary);
+}
+
+.expense-table tbody tr.drop-after {
+  box-shadow: 0 3px 0 var(--primary);
+}
+
+/* ===== Thẻ nhóm chỉ là giao diện: món ở trên, người trả đóng đáy ===== */
+.expense-table.expense-table tbody tr.expense-item-row:not(.is-editing),
+.expense-table.expense-table tbody tr.expense-row-ghost {
+  margin: 0;
+  border-right: 1px solid var(--border);
+  border-left: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.expense-table.expense-table tbody tr.expense-item-row:not(.is-editing):first-child,
+.expense-table.expense-table tbody tr.expense-row-ghost:first-child,
+.expense-table.expense-table tbody tr.expense-payer-row + tr.expense-item-row:not(.is-editing),
+.expense-table.expense-table tbody tr.expense-payer-row + tr.expense-row-ghost {
+  border-top: 1px solid var(--border);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.expense-table.expense-table tbody tr.expense-payer-row {
+  margin: 0 0 14px;
+  border: 1px solid var(--border);
+  border-top: 0;
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.expense-table.expense-table tbody tr.expense-payer-row:first-child,
+.expense-table.expense-table tbody tr.expense-payer-row + tr.expense-payer-row {
+  border-top: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* Món sau người trả cuối cùng chưa thuộc ai */
+.expense-table.expense-table tbody tr.expense-item-row:not(.is-editing):last-child {
+  border-bottom: 1px solid var(--border);
+  border-radius: 0 0 var(--radius) var(--radius);
+}
+
+.expense-table tbody tr.expense-item-row:not(.is-editing):last-child::after {
+  content: "Chưa có người trả";
+  display: block;
+  padding: 8px 10px;
+  border-top: 1px dashed var(--border-strong);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+html body :is(.history-btn, .qty-step) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* Chữ trong hàng món không chạm viền thẻ nhóm */
+.expense-table .expense-item-row .row-summary-btn,
+.expense-table .expense-row-ghost .row-summary-btn {
+  padding-inline: 12px;
+}
+
+.expense-table.expense-table tbody td.row-ghost-cell {
+  padding: 0;
+}
+
+.expense-table tbody tr.expense-item-row:not(.is-editing):last-child::after {
+  padding-inline: 12px;
+}
+
+.is-editing .col-total .cell-total-text::before {
+  content: "Tổng";
+  margin-right: 8px;
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.trip-title-edit-form {
+  min-height: var(--tap);
+}
+
+/* ===== Đổi tab trang chi tiết ===== */
+body[data-mtab="expense"] #trip-grid > .trip-col:not(.sticky-col),
+body[data-mtab="stats"] #trip-grid > .sticky-col > .card:first-child,
+body[data-mtab="transfer"] #trip-grid > .sticky-col > .card:last-child {
+  animation: mtab-in 500ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes mtab-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body[data-mtab] #trip-grid * {
+    animation: none;
+  }
+}
+
+/* Bảng chọn của menu vẫn nhanh như menu trên laptop */
+html .select-sheet,
+html .select-sheet::backdrop {
+  transition-duration: 220ms;
+}
+
+/* Đã xem gần đây: tiêu đề và chú thích liền nhau, cả cụm cao bằng nút xóa */
+#recent-viewed-section .trips-section-head {
+  grid-template-rows: 26px 18px;
+  row-gap: 0;
+}
+
+#recent-viewed-section .trips-section-head h2 {
+  margin: 0;
+  line-height: 26px;
+}
+
+#recent-viewed-section .trips-section-head .subtitle {
+  display: block;
+  grid-area: 2 / 1;
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-size: 0.76rem;
+  line-height: 18px;
+}
+
+#recent-viewed-section #clear-recent-btn {
+  grid-area: 1 / 2 / 3 / 3;
+  height: 44px;
+  margin: 0;
+}
+
+/* Nút sáng, tối: ô vuông bo góc, viền như ảnh hồ sơ */
+html body #theme-toggle {
+  position: relative;
+  width: 32px;
+  height: 32px;
+  min-width: 32px;
+  min-height: 32px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+html body #theme-toggle svg {
+  width: 18px;
+  height: 18px;
+}
+
+/* Vùng bấm vẫn đủ 44px */
+html body #theme-toggle::after {
+  content: "";
+  position: absolute;
+  inset: -7px;
+}
+
+/* Hồ sơ không có khung bao ngoài, kể cả khi đang mở */
+html body .user-dropdown .user-trigger {
+  border-color: transparent;
+  background: transparent;
 }

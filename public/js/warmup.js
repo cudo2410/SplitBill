@@ -2,25 +2,28 @@ const PING_URL = '/api/ping';
 const PING_TIMEOUT_MS = 8000;
 const GRACE_MS = 2200;
 const RETRY_MS = 2500;
-const TICK_MS = 1000;
-const TIP_ROTATE_MS = 6000;
-const STEP2_AT_S = 10;
+const TICK_MS = 200;
+const INTRO_MS = 5000;
+// Thanh tiến độ ước theo thời gian: nhanh lúc đầu, chậm dần, chỉ đầy khi đã nối được
+const PROGRESS_CAP = 95;
+const PROGRESS_PACE_S = 18;
+const FILL_MS = 350;
 const GIVE_UP_S = 90;
-const DONE_BEAT_MS = 300;
-const LEAVE_MS = 400;
-const NEXT_QUESTION_MS = 700;
-const DEMO_READY_MS = 4000;
-const DEMO_POLL_MS = 500;
+const LEAVE_MS = 600;
+const FLY_MS = 700;
+const DEMO_WAIT_MS = 4000;
+const SEEN_KEY = 'splitbill_intro_seen';
+const WAIT_TEXT = 'Đang kết nối, vui lòng chờ trong giây lát';
 
-const STEPS = ['Đánh thức máy chủ', 'Kiểm tra kết nối', 'Chuẩn bị dữ liệu'];
-
-const TIPS = [
-  'Dùng nút Quét hóa đơn để tự động đọc danh sách món từ ảnh bill',
-  'Thêm dòng Người thanh toán để tự động gom tổng từng cụm chi tiêu phía trên',
-  'Nhấn vào tên thành viên ở bảng Thống kê để xem chi tiết từng món đã dùng',
-  'Nhập Đơn giá âm (VD: -1.800) để trừ giảm giá hoặc khuyến mãi trực tiếp',
-  'Bấm Thực hiện ở Gợi ý chuyển khoản để mở mã VietQR với số tiền chính xác',
-  'Nhấn Ctrl+Z trong lúc chỉnh sửa cuộc vui để hoàn tác thao tác vừa rồi',
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const RECEIPT_PATH =
+  'M36 28a6 6 0 0 1 6-6h44a6 6 0 0 1 6 6v73l-7-5-7 5-7-5-7 5-7-5-7 5-7-5-7 5z';
+// x, y, rộng, cao, lớp màu
+const LINES = [
+  [46, 39, 36, 6, 'is-strong'],
+  [46, 54, 24, 5, 'is-soft'],
+  [46, 67, 34, 5, 'is-soft'],
+  [46, 81, 18, 6, 'is-strong'],
 ];
 
 let pending = null;
@@ -32,16 +35,26 @@ function el(tag, className, text) {
   return node;
 }
 
-function formatMoney(n) {
-  return `${String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, '.')}đ`;
+function svg(tag, attrs = {}) {
+  const node = document.createElementNS(SVG_NS, tag);
+  Object.entries(attrs).forEach(([name, value]) => node.setAttribute(name, value));
+  return node;
 }
 
-function randInt(min, max) {
-  return min + Math.floor(Math.random() * (max - min + 1));
+function introSeen() {
+  try {
+    return sessionStorage.getItem(SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
 }
 
-function pick(arr) {
-  return arr[randInt(0, arr.length - 1)];
+function markIntroSeen() {
+  try {
+    sessionStorage.setItem(SEEN_KEY, '1');
+  } catch {
+    // Trình duyệt chặn lưu thì lần sau xem lại intro
+  }
 }
 
 async function pingOnce() {
@@ -61,254 +74,151 @@ async function pingOnce() {
   }
 }
 
-function makeQuestion() {
-  const kind = randInt(0, 2);
-  let text;
-  let answer;
-  if (kind === 0) {
-    const people = pick([2, 3, 4, 5, 6]);
-    const each = randInt(5, 60) * 1000;
-    const total = each * people;
-    text = `Hóa đơn ${formatMoney(total)} chia đều ${people} người?`;
-    answer = each;
-  } else if (kind === 1) {
-    const bill = randInt(5, 50) * 10000;
-    const pct = pick([10, 20, 30, 50]);
-    text = `Bill ${formatMoney(bill)} giảm ${pct}% còn bao nhiêu?`;
-    answer = (bill * (100 - pct)) / 100;
-  } else {
-    const a = randInt(10, 80) * 1000;
-    let b = randInt(10, 80) * 1000;
-    if ((a + b) % 2000 !== 0) b += 1000;
-    text = `Mua 2 món ${formatMoney(a)} + ${formatMoney(b)} chia 2?`;
-    answer = (a + b) / 2;
-  }
-
-  const step = Math.max(1000, Math.round(answer / 10 / 1000) * 1000);
-  const options = new Set([answer]);
-  let guard = 0;
-  while (options.size < 3 && guard++ < 50) {
-    const delta = pick([-3, -2, -1, 1, 2, 3]) * step;
-    const v = answer + delta;
-    if (v > 0) options.add(v);
-  }
-  let fill = 1;
-  while (options.size < 3) options.add(answer + fill++ * step);
-
-  const list = [...options].sort(() => Math.random() - 0.5);
-  return { text, answer, options: list };
+// Tờ hóa đơn cùng các dòng món, cắt theo vùng được chỉ định
+function receiptPiece(clipId) {
+  const group = svg('g', { 'clip-path': `url(#${clipId})` });
+  group.append(svg('path', { d: RECEIPT_PATH, fill: '#fff' }));
+  LINES.forEach(([x, y, width, height, tone], index) => {
+    group.append(
+      svg('rect', { class: `warmup-line ${tone} line-${index + 1}`, x, y, width, height, rx: height / 2 }),
+    );
+  });
+  return group;
 }
 
-function buildGame() {
-  const wrap = el('div', 'warmup-actions');
-  const toggle = el('button', 'warmup-btn warmup-game-toggle', 'Thử tài chia nhẩm trong lúc chờ');
-  toggle.type = 'button';
-  toggle.setAttribute('aria-expanded', 'false');
+// Hình giống public/assets/logo.svg nhưng dựng rời để tách được hai nửa hóa đơn
+function buildLogo() {
+  const root = svg('svg', { class: 'warmup-logo', viewBox: '0 0 128 128', 'aria-hidden': 'true' });
 
-  const panel = el('div', 'warmup-game-panel');
-  panel.hidden = true;
-
-  const top = el('div', 'warmup-game-top');
-  const streakBadge = el('span', 'warmup-streak', 'Chuỗi đúng: 0');
-  top.appendChild(streakBadge);
-
-  const question = el('p', 'warmup-question');
-  const choices = el('div', 'warmup-choices');
-  const feedback = el('p', 'warmup-feedback');
-  feedback.setAttribute('aria-live', 'polite');
-  panel.append(top, question, choices, feedback);
-
-  let streak = 0;
-  let nextTimer = null;
-  let current = null;
-
-  function load() {
-    current = makeQuestion();
-    question.textContent = current.text;
-    feedback.textContent = '';
-    feedback.className = 'warmup-feedback';
-    choices.replaceChildren();
-    for (const opt of current.options) {
-      const btn = el('button', 'warmup-choice-btn', formatMoney(opt));
-      btn.type = 'button';
-      btn.addEventListener('click', () => onAnswer(btn, opt));
-      choices.appendChild(btn);
-    }
-  }
-
-  function onAnswer(btn, value) {
-    if (nextTimer) return;
-    const ok = value === current.answer;
-    if (!ok) {
-      btn.disabled = true;
-      btn.classList.add('is-wrong');
-      streak = 0;
-      streakBadge.textContent = `Chuỗi đúng: ${streak}`;
-      feedback.textContent = 'Chưa đúng - thử chọn lại';
-      feedback.className = 'warmup-feedback is-wrong';
-      return;
-    }
-    for (const b of choices.children) b.disabled = true;
-    btn.classList.add('is-correct');
-    streak += 1;
-    streakBadge.textContent = `Chuỗi đúng: ${streak}`;
-    feedback.textContent = 'Chính xác';
-    feedback.className = 'warmup-feedback is-correct';
-    nextTimer = setTimeout(() => {
-      nextTimer = null;
-      load();
-    }, NEXT_QUESTION_MS);
-  }
-
-  toggle.addEventListener('click', () => {
-    const open = panel.hidden;
-    panel.hidden = !open;
-    toggle.textContent = open ? 'Ẩn trò chơi' : 'Thử tài chia nhẩm trong lúc chờ';
-    toggle.setAttribute('aria-expanded', String(open));
-    if (open && !current) load();
+  const defs = svg('defs');
+  const gradient = svg('linearGradient', { id: 'warmup-bg', x1: '0', y1: '0', x2: '1', y2: '1' });
+  [['0', '#1E6BFF'], ['0.55', '#105EF5'], ['1', '#0B47BD']].forEach(([offset, color]) => {
+    gradient.append(svg('stop', { offset, 'stop-color': color }));
+  });
+  defs.append(gradient);
+  [
+    ['warmup-top', '0,0 128,0 128,39 0,81'],
+    ['warmup-bottom', '0,89 128,47 128,128 0,128'],
+    ['warmup-seam', '0,80.5 128,38.5 128,47.5 0,89.5'],
+  ].forEach(([id, points]) => {
+    const clip = svg('clipPath', { id });
+    clip.append(svg('polygon', { points }));
+    defs.append(clip);
   });
 
-  wrap.append(toggle, panel);
-  return { node: wrap, isOpen: () => !panel.hidden, dispose: () => clearTimeout(nextTimer) };
+  const tile = svg('rect', { class: 'warmup-tile', width: '128', height: '128', rx: '30', fill: 'url(#warmup-bg)' });
+  const slip = svg('g', { class: 'warmup-slip' });
+  // Dải lấp khe giữa hai nửa để tờ giấy còn liền trước khi bị cắt
+  const seam = receiptPiece('warmup-seam');
+  seam.classList.add('warmup-seam');
+  slip.append(seam);
+  ['top', 'bottom'].forEach((side) => {
+    const half = svg('g', { class: `warmup-half is-${side}` });
+    const clipped = receiptPiece(`warmup-${side}`);
+    half.append(clipped);
+    slip.append(half);
+  });
+
+  const bits = svg('g', { class: 'warmup-bits' });
+  [[34, 76], [48, 70], [66, 63], [82, 58], [96, 52]].forEach(([x, y], index) => {
+    bits.append(svg('rect', { class: `warmup-bit bit-${index + 1}`, x, y, width: '4', height: '4', rx: '1' }));
+  });
+
+  const cut = svg('line', { class: 'warmup-cut', x1: '18', y1: '80', x2: '110', y2: '50', pathLength: '1' });
+
+  root.append(defs, tile, slip, bits, cut);
+  return root;
 }
 
-function mountOverlay({ demo, onSkip, onRetry }) {
-  const overlay = el('div', 'warmup-overlay');
+function mountOverlay({ intro, onRetry }) {
+  const overlay = el('div', intro ? 'warmup-overlay is-intro' : 'warmup-overlay is-waiting');
   overlay.setAttribute('role', 'dialog');
-  overlay.setAttribute('aria-live', 'polite');
-  overlay.setAttribute('aria-label', 'Đang đánh thức máy chủ');
+  overlay.setAttribute('aria-label', 'SplitBill đang mở');
 
-  const card = el('div', 'warmup-card');
+  const stage = el('div', 'warmup-stage');
+  const brand = el('p', 'warmup-brand', 'SplitBill');
+  const tagline = el('p', 'warmup-tagline', 'Chia hóa đơn nhanh gọn');
+  const status = el('p', 'warmup-status', WAIT_TEXT);
+  status.setAttribute('role', 'status');
+  const retryBtn = el('button', 'warmup-retry', 'Thử kết nối lại');
+  retryBtn.type = 'button';
+  retryBtn.hidden = true;
+  retryBtn.addEventListener('click', onRetry);
 
-  const head = el('div', 'warmup-head');
-  const logo = el('img', 'warmup-logo');
-  logo.src = '/assets/logo.svg';
-  logo.alt = 'SplitBill';
-  logo.width = 48;
-  logo.height = 48;
-  const title = el('h2', 'warmup-title', 'Đang đánh thức máy chủ');
-  const elapsed = el('p', 'warmup-elapsed', '0s');
-  const note = el(
-    'p',
-    'warmup-note',
-    'Máy chủ đang khởi động sau thời gian nghỉ, thường mất 25-50 giây'
-  );
-  head.append(logo, title, elapsed, note);
-
-  const stepList = el('ol', 'warmup-steps');
-  const stepNodes = STEPS.map((label, i) => {
-    const li = el('li', 'warmup-step');
-    li.append(el('span', 'warmup-step-dot', String(i + 1)), el('span', 'warmup-step-label', label));
-    stepList.appendChild(li);
-    return li;
-  });
-
+  const logo = buildLogo();
   const progress = el('div', 'warmup-progress');
   progress.setAttribute('role', 'progressbar');
+  progress.setAttribute('aria-label', 'Tiến độ kết nối');
   progress.setAttribute('aria-valuemin', '0');
   progress.setAttribute('aria-valuemax', '100');
-  const bar = el('div', 'warmup-progress-bar');
-  progress.appendChild(bar);
+  progress.append(el('span', 'warmup-progress-bar'));
+  const setProgress = (percent) => {
+    progress.style.setProperty('--warmup-pct', String(percent / 100));
+    progress.setAttribute('aria-valuenow', String(Math.round(percent)));
+  };
+  setProgress(0);
 
-  const timeout = el('div', 'warmup-timeout');
-  timeout.hidden = true;
-  timeout.appendChild(
-    el(
-      'p',
-      'warmup-note',
-      'Máy chủ phản hồi lâu hơn dự kiến. Bạn có thể thử kết nối lại hoặc chờ thêm một chút'
-    )
-  );
-  const retryBtn = el('button', 'warmup-btn warmup-btn-primary', 'Thử kết nối lại');
-  retryBtn.type = 'button';
-  retryBtn.addEventListener('click', onRetry);
-  timeout.appendChild(retryBtn);
+  stage.append(logo, brand, tagline, progress, status, retryBtn);
+  overlay.append(stage);
+  document.body.append(overlay);
 
-  const readyBanner = el('div', 'warmup-ready-banner');
-  readyBanner.hidden = true;
-  const readyText = el('p', 'warmup-ready-text', 'Máy chủ đã kết nối sẵn sàng');
-  const enterBtn = el('button', 'warmup-btn warmup-btn-primary', 'Tạo cuộc vui ngay');
-  enterBtn.type = 'button';
-  readyBanner.append(readyText, enterBtn);
-
-  const tipCard = el('div', 'warmup-tip-card');
-  tipCard.append(el('span', 'warmup-tip-label', 'Mẹo nhỏ'));
-  let tipText = el('span', 'warmup-tip-text', TIPS[0]);
-  tipCard.appendChild(tipText);
-
-  const game = buildGame();
-
-  card.append(head, stepList, progress, timeout, readyBanner, tipCard, game.node);
-
-  if (demo) {
-    const skip = el('button', 'warmup-btn warmup-btn-ghost', 'Vào trang ngay');
-    skip.type = 'button';
-    skip.addEventListener('click', onSkip);
-    card.appendChild(skip);
-  }
-
-  overlay.appendChild(card);
-  document.body.appendChild(overlay);
-
-  let tipIndex = 0;
-  const tipTimer = setInterval(() => {
-    tipIndex = (tipIndex + 1) % TIPS.length;
-    const fresh = el('span', 'warmup-tip-text', TIPS[tipIndex]);
-    tipText.replaceWith(fresh);
-    tipText = fresh;
-  }, TIP_ROTATE_MS);
-
-  function setPct(pct) {
-    progress.style.setProperty('--warmup-pct', `${pct}%`);
-    progress.setAttribute('aria-valuenow', String(Math.round(pct)));
-  }
-  setPct(3);
-
-  const ui = {
-    setElapsed(s) {
-      elapsed.textContent = `${s}s`;
+  return {
+    showWaiting() {
+      overlay.classList.add('is-waiting');
     },
-    setStage(stage) {
-      // stage: 1, 2 or 3 (3 = everything done)
-      stepNodes.forEach((n, i) => {
-        n.classList.toggle('is-done', i + 1 < stage || stage === 3);
-        n.classList.toggle('is-active', i + 1 === stage && stage !== 3);
-      });
+    setElapsed(seconds) {
+      setProgress(PROGRESS_CAP * (1 - Math.exp(-seconds / PROGRESS_PACE_S)));
+      const text = seconds >= GIVE_UP_S ? 'Máy chủ phản hồi lâu hơn dự kiến' : WAIT_TEXT;
+      // Chỉ đổi khi khác để trình đọc màn hình không đọc lại mỗi giây
+      if (status.textContent !== text) status.textContent = text;
+      retryBtn.hidden = seconds < GIVE_UP_S;
     },
-    setPct,
-    showTimeout(show) {
-      timeout.hidden = !show;
+    // Chạy nốt thanh tiến độ trước khi vào app, chỉ khi người dùng đang nhìn thấy nó
+    complete() {
+      if (!overlay.classList.contains('is-waiting')) return Promise.resolve();
+      setProgress(100);
+      return new Promise((resolve) => setTimeout(resolve, FILL_MS));
     },
-    isGameOpen: () => game.isOpen(),
-    showReady(onEnter) {
-      title.textContent = 'Máy chủ đã sẵn sàng';
-      note.hidden = true;
-      timeout.hidden = true;
-      readyBanner.hidden = false;
-      logo.classList.add('is-ready');
-      enterBtn.addEventListener('click', onEnter, { once: true });
-    },
-    leave() {
-      return new Promise((resolve) => {
+    leave({ fly }) {
+      const root = document.documentElement;
+      let target = null;
+      if (fly) {
+        // Giữ logo và tên trên thanh đầu trang trong lúc dữ liệu còn đang tải
+        root.classList.add('intro-landed', 'is-logo-flying');
+        target = document.querySelector('.topbar .brand-logo');
+      }
+      const to = target?.getBoundingClientRect();
+      if (to?.width) {
+        const from = logo.getBoundingClientRect();
+        logo.style.setProperty('--fly-x', `${to.left + to.width / 2 - (from.left + from.width / 2)}px`);
+        logo.style.setProperty('--fly-y', `${to.top + to.height / 2 - (from.top + from.height / 2)}px`);
+        logo.style.setProperty('--fly-scale', String(to.width / from.width));
+        overlay.classList.add('is-flying');
+      } else {
         overlay.classList.add('is-leaving');
-        setTimeout(resolve, LEAVE_MS);
+      }
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          overlay.remove();
+          root.classList.remove('is-logo-flying');
+          resolve();
+        }, to?.width ? FLY_MS : LEAVE_MS);
       });
-    },
-    destroy() {
-      clearInterval(tipTimer);
-      game.dispose();
-      overlay.remove();
     },
   };
-  ui.setStage(1);
-  return ui;
 }
 
 function runWarmup() {
-  const demo = new URLSearchParams(window.location.search).get('warmup_demo') === '1';
+  // Xem thử: ?warmup_demo=1 chạy intro rồi tự vào app, ?warmup_demo=wait đứng ở vòng chờ
+  const demoMode = new URLSearchParams(window.location.search).get('warmup_demo');
+  const demo = demoMode === '1' || demoMode === 'wait';
+  const playIntro = demo || !introSeen();
+  const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   return new Promise((resolve) => {
     let ui = null;
+    let ready = false;
+    let introDone = !playIntro;
     let finished = false;
     let graceTimer = null;
     let retryTimer = null;
@@ -316,93 +226,39 @@ function runWarmup() {
     let startedAt = Date.now();
     let attemptId = 0;
 
-    let demoReadyTimer = null;
-    let entered = false;
-
-    function clearTimers() {
+    // Vào app khi máy chủ đã sẵn sàng và intro (nếu có) đã chạy xong
+    async function tryEnter() {
+      if (finished || !ready || !introDone) return;
+      finished = true;
       clearTimeout(graceTimer);
       clearTimeout(retryTimer);
       clearInterval(tickTimer);
-      clearTimeout(demoReadyTimer);
-      graceTimer = retryTimer = tickTimer = demoReadyTimer = null;
-    }
-
-    async function enterApp() {
-      if (entered) return;
-      entered = true;
-      await ui.leave();
-      ui.destroy();
+      if (playIntro) markIntroSeen();
+      if (ui) await ui.complete();
+      if (ui) await ui.leave({ fly: playIntro && !reducedMotion });
       resolve();
     }
 
-    function checkDemoReady() {
-      if (finished || !ui) return;
-      if (!ui.isGameOpen()) {
-        demoReadyTimer = setTimeout(checkDemoReady, DEMO_POLL_MS);
-        return;
-      }
-      clearTimers();
-      ui.setStage(3);
-      ui.setPct(100);
-      ui.showReady(skip);
-    }
-
-    function skip() {
-      if (finished) return;
-      finished = true;
-      clearTimers();
-      if (ui) ui.destroy();
-      resolve();
-    }
-
-    async function succeed() {
-      if (finished) return;
-      finished = true;
-      clearTimers();
-      if (!ui) {
-        resolve();
-        return;
-      }
-      ui.setStage(3);
-      ui.setPct(100);
-      ui.showTimeout(false);
-      if (!ui.isGameOpen()) {
-        await new Promise((r) => setTimeout(r, DONE_BEAT_MS));
-        await enterApp();
-        return;
-      }
-      ui.showReady(enterApp);
-    }
-
-    function elapsedSeconds() {
-      return Math.floor((Date.now() - startedAt) / 1000);
-    }
-
-    function updateProgressUi() {
-      if (!ui) return;
-      const s = elapsedSeconds();
-      ui.setElapsed(s);
-      ui.setStage(s < STEP2_AT_S ? 1 : 2);
-      // Ease towards 90% over ~50s, never reaching 100% before success
-      ui.setPct(Math.min(90, 3 + (s / 50) * 87));
-      ui.showTimeout(s >= GIVE_UP_S);
+    function updateElapsed() {
+      ui?.setElapsed((Date.now() - startedAt) / 1000);
     }
 
     function mount() {
       if (ui || finished) return;
-      ui = mountOverlay({ demo, onSkip: skip, onRetry: retry });
-      updateProgressUi();
-      tickTimer = setInterval(updateProgressUi, TICK_MS);
+      ui = mountOverlay({ intro: playIntro, onRetry: retry });
+      updateElapsed();
+      tickTimer = setInterval(updateElapsed, TICK_MS);
     }
 
     async function attempt(id) {
       const ok = await pingOnce();
       if (finished || id !== attemptId) return;
       if (ok) {
-        succeed();
+        ready = true;
+        tryEnter();
         return;
       }
-      mount();
+      if (!playIntro) mount();
       retryTimer = setTimeout(() => attempt(id), RETRY_MS);
     }
 
@@ -411,17 +267,34 @@ function runWarmup() {
       clearTimeout(retryTimer);
       attemptId += 1;
       startedAt = Date.now();
-      updateProgressUi();
-      attempt(attemptId);
+      updateElapsed();
+      if (!demo) attempt(attemptId);
     }
 
-    if (demo) {
+    if (playIntro) {
       mount();
-      demoReadyTimer = setTimeout(checkDemoReady, DEMO_READY_MS);
+      setTimeout(
+        () => {
+          introDone = true;
+          if (ready) tryEnter();
+          else ui.showWaiting();
+        },
+        reducedMotion ? 0 : INTRO_MS,
+      );
+    } else {
+      graceTimer = setTimeout(mount, GRACE_MS);
+    }
+
+    if (demoMode === 'wait') return;
+
+    if (demo) {
+      setTimeout(() => {
+        ready = true;
+        tryEnter();
+      }, INTRO_MS + DEMO_WAIT_MS);
       return;
     }
 
-    graceTimer = setTimeout(mount, GRACE_MS);
     attempt(attemptId);
   });
 }

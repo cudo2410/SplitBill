@@ -60,11 +60,23 @@
   gap: 8px;
 }
 
-.trip-title-edit-input {
-  min-height: 34px;
-  width: min(320px, 68vw);
-  font-weight: 650;
-  padding: 4px 10px;
+.trip-title-edit-form .trip-title-edit-input {
+  width: min(560px, 100%);
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  box-shadow: none;
+  color: var(--text);
+  caret-color: var(--primary);
+  outline: none;
+}
+
+.trip-title-edit-form {
+  flex: 1 1 200px;
+  min-width: 0;
+  min-height: 30px;
 }
 
 .trip-subbar #role-badge {
@@ -107,7 +119,7 @@
     content: "";
     width: 3px;
     height: 40px;
-    border-radius: 999px;
+    border-radius: var(--radius-sm);
     background: var(--border-strong);
     transition: background-color 0.14s ease, height 0.14s ease, width 0.14s ease;
   }
@@ -216,11 +228,22 @@ body.is-resizing {
   min-height: 38px;
 }
 
-@media (max-width: 640px) {
-  .filter-select {
-    flex: 1 1 calc(50% - 5px);
-    min-width: 145px;
+/* Màn hẹp: 2 ô chọn ở dòng 1, ô tìm ở dòng 2 */
+@media (max-width: 719px) {
+  .filter-controls .filter-select {
+    flex: 1 1 0;
+    min-width: 0;
     max-width: none;
+  }
+
+  /* Nhãn dài hơn nên được chia phần rộng hơn */
+  .filter-controls #payer-filter-select {
+    flex-grow: 1.35;
+  }
+
+  .filter-controls .filter-search-input {
+    order: 2;
+    flex-basis: 100%;
   }
 }
 
@@ -430,11 +453,6 @@ body.is-resizing {
   color: var(--muted);
 }
 
-.cell-input:hover:not(:disabled):not(:focus) {
-  border-color: var(--border);
-  background: var(--surface);
-}
-
 .cell-input:focus {
   outline: none;
   background: var(--surface);
@@ -548,7 +566,7 @@ body.is-resizing {
   width: 100%;
   min-height: 32px;
   padding: 4px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--text);
@@ -718,10 +736,6 @@ body.is-resizing {
   font-size: 0.72rem;
   font-weight: 600;
   color: var(--primary-soft-text);
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 999px;
-  padding: 2px 8px;
   white-space: nowrap;
 }
 
@@ -916,7 +930,7 @@ body.is-resizing {
 .settle-toggle {
   min-height: 28px;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   color: var(--text-secondary);
@@ -935,6 +949,10 @@ body.is-resizing {
 
 .settle-toggle:disabled {
   cursor: default;
+}
+
+.settlement-table .col-detail {
+  display: none;
 }
 
 @container (width < 430px) {
@@ -1284,7 +1302,7 @@ body.is-resizing {
   align-items: center;
   min-height: 26px;
   padding: 0 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid var(--border-strong);
   background: var(--surface);
   color: var(--primary-soft-text);
@@ -1956,7 +1974,7 @@ body.is-resizing {
 .trip-skel-cell-users {
   width: 100%;
   height: 26px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .trip-skel-payer-row {
@@ -2027,7 +2045,7 @@ body.is-resizing {
 .trip-skel-stat-pill {
   width: 100%;
   height: 24px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .trip-skel-transfers {

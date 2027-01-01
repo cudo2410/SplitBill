@@ -73,6 +73,35 @@ function buildTripTabbar() {
     });
   });
   select('expense');
+
+  const back = document.createElement('a');
+  back.className = 'tabbar-back';
+  back.href = '/?tab=trips';
+  back.setAttribute('aria-label', 'Quay lại Cuộc vui');
+  back.innerHTML =
+    '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg>';
+  back.addEventListener('click', (event) => {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    event.preventDefault();
+    const root = document.documentElement;
+    const skip = (e) => e.viewTransition?.skipTransition();
+    root.classList.add('slide-back-out');
+    window.addEventListener('pageswap', skip, { once: true });
+    setTimeout(() => {
+      try {
+        sessionStorage.setItem('splitbill_nav_back', String(Date.now()));
+      } catch {
+        // Không lưu được thì trang đích chỉ hiện bình thường
+      }
+      location.assign(back.href);
+    }, 250);
+    // Còn ở lại trang (ví dụ bấm huỷ khi đang lưu dở) thì kéo nội dung về
+    setTimeout(() => root.classList.remove('slide-back-out'), 1500);
+  });
+  window.addEventListener('pageshow', () =>
+    document.documentElement.classList.remove('slide-back-out'));
+  bar.classList.add('has-back');
+  bar.prepend(back);
   return bar;
 }
 
@@ -259,7 +288,7 @@ if (expenseBody) {
       return;
     }
     row.classList.add('is-closing');
-    setTimeout(finish, 200);
+    setTimeout(finish, 500);
   };
 
   const openEditor = (row) => {
@@ -307,7 +336,11 @@ if (expenseBody) {
     const done = el('button', 'btn btn-primary row-editor-done', 'Xong');
     done.type = 'button';
     done.addEventListener('click', closeEditor);
-    row.querySelector('.col-total').append(done);
+    // Xóa món nằm cạnh Xong, bấm vào là dùng nút xóa sẵn có của dòng
+    const remove = el('button', 'row-editor-delete', 'Xóa món');
+    remove.type = 'button';
+    remove.addEventListener('click', () => row.querySelector('.row-del-btn')?.click());
+    row.querySelector('.col-total').append(remove, done);
   };
 
   const actionsBar = document.getElementById('table-actions-bar');
@@ -321,24 +354,14 @@ if (expenseBody) {
   };
   const undoButton = historyButton('Hoàn tác', 'M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11');
   const redoButton = historyButton('Làm lại', 'm15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13');
-  const sortButton = el('button', 'btn btn-sm', 'Sắp xếp');
-  sortButton.type = 'button';
-  sortButton.setAttribute('aria-pressed', 'false');
-  tools.append(undoButton, redoButton, sortButton);
+  tools.append(el('span', 'table-tools-hint', 'Giữ món để kéo'), undoButton, redoButton);
   tools.hidden = true;
   expenseBody.closest('.expense-table-wrapper').before(tools);
-
-  const setReordering = (on) => {
-    document.body.classList.toggle('is-reordering', on);
-    sortButton.setAttribute('aria-pressed', String(on));
-    sortButton.textContent = on ? 'Xong sắp xếp' : 'Sắp xếp';
-  };
 
   const syncTools = () => {
     // trip.js ẩn thanh nút thêm dòng với người chỉ xem
     const canEdit = Boolean(actionsBar) && !actionsBar.classList.contains('hidden');
     tools.hidden = !canEdit || !mobileQuery.matches;
-    if (tools.hidden) setReordering(false);
   };
 
   undoButton.addEventListener('click', () => {
@@ -347,34 +370,6 @@ if (expenseBody) {
   redoButton.addEventListener('click', () => {
     expenseBody.dispatchEvent(new CustomEvent('expense-redo'));
   });
-  sortButton.addEventListener('click', () => {
-    setReordering(!document.body.classList.contains('is-reordering'));
-  });
-
-  const addMoveButtons = (row) => {
-    if (row.querySelector('.col-move') || !row.dataset.rowId) return;
-    const cell = el('td', 'col-move');
-    [
-      [-1, '↑', 'Chuyển lên'],
-      [1, '↓', 'Chuyển xuống'],
-    ].forEach(([delta, arrow, label]) => {
-      const button = el('button', 'row-move', arrow);
-      button.type = 'button';
-      button.setAttribute('aria-label', label);
-      button.dataset.delta = delta;
-      button.addEventListener('click', () => {
-        const { rowId } = row.dataset;
-        expenseBody.dispatchEvent(new CustomEvent('row-move', { detail: { id: rowId, delta } }));
-        // Bảng vừa vẽ lại: trả tiêu điểm về đúng mũi tên của dòng vừa chuyển
-        expenseBody
-          .querySelector(`tr[data-row-id="${rowId}"] .row-move[data-delta="${delta}"]`)
-          ?.focus({ preventScroll: true });
-      });
-      cell.append(button);
-    });
-    row.append(cell);
-  };
-
   // FLIP: nhớ vị trí trước khi trip.js vẽ lại, rồi cho dòng trượt tới chỗ mới
   let before = null;
   const rowTop = (row) => row.getBoundingClientRect().top - expenseBody.getBoundingClientRect().top;
@@ -405,13 +400,12 @@ if (expenseBody) {
     if (!mobileQuery.matches) {
       closeEditor();
       expenseBody
-        .querySelectorAll('.row-summary, .col-move, .qty-step, .row-editor-done')
+        .querySelectorAll('.row-summary, .qty-step, .row-editor-done, .row-editor-delete')
         .forEach((node) => node.remove());
       syncTools();
       return;
     }
     rows.forEach(decorate);
-    expenseBody.querySelectorAll('tr[data-row-id]').forEach(addMoveButtons);
     syncTools();
     playRows();
     if (!editingId) return;
@@ -420,6 +414,130 @@ if (expenseBody) {
     if (row) openEditor(row);
     else closeEditor();
   };
+
+  // ===== Giữ khoảng nửa giây rồi kéo để đổi chỗ dòng; vuốt ngay thì vẫn cuộn trang =====
+  let press = null;
+  let drag = null;
+  let swallowClick = false;
+
+  const clearMarks = () => {
+    expenseBody
+      .querySelectorAll('.drop-before, .drop-after')
+      .forEach((row) => row.classList.remove('drop-before', 'drop-after'));
+  };
+
+  const moveDrag = () => {
+    const { row, startY, startScroll, y } = drag;
+    row.style.translate = `0 ${y - startY + window.scrollY - startScroll}px`;
+    const others = [...expenseBody.querySelectorAll('tr[data-row-id]')].filter((item) => item !== row);
+    const next = others.find((item) => {
+      const rect = item.getBoundingClientRect();
+      return y < rect.top + rect.height / 2;
+    });
+    clearMarks();
+    if (next) next.classList.add('drop-before');
+    else others.at(-1)?.classList.add('drop-after');
+    drag.beforeId = next ? next.dataset.rowId : null;
+    drag.moved = drag.moved || Math.abs(y - startY) > 8;
+  };
+
+  // Ngón tay gần mép trên hoặc dưới thì cuộn trang theo
+  const autoScroll = () => {
+    if (!drag) return;
+    const speed = drag.y < 100 ? -8 : drag.y > window.innerHeight - 140 ? 8 : 0;
+    if (speed) {
+      window.scrollBy(0, speed);
+      moveDrag();
+    }
+    drag.frame = requestAnimationFrame(autoScroll);
+  };
+
+  const cancelPress = () => {
+    clearTimeout(press?.timer);
+    press = null;
+  };
+
+  const lift = () => {
+    const { row, y } = press;
+    press = null;
+    drag = { row, startY: y, y, startScroll: window.scrollY, beforeId: null, moved: false };
+    row.classList.add('is-lifted');
+    navigator.vibrate?.(15);
+    drag.frame = requestAnimationFrame(autoScroll);
+  };
+
+  const endDrag = (commit) => {
+    const { row, beforeId, moved, frame } = drag;
+    cancelAnimationFrame(frame);
+    drag = null;
+    clearMarks();
+    row.classList.remove('is-lifted');
+    // Nhấc tay sau khi giữ không được tính là chạm để mở món
+    swallowClick = true;
+    setTimeout(() => {
+      swallowClick = false;
+    }, 400);
+    if (commit && moved) {
+      snapshot();
+      row.style.translate = '';
+      expenseBody.dispatchEvent(
+        new CustomEvent('row-drop', { detail: { id: row.dataset.rowId, beforeId } }),
+      );
+    } else {
+      row.style.translate = '';
+    }
+  };
+
+  expenseBody.addEventListener(
+    'touchstart',
+    (event) => {
+      cancelPress();
+      if (!mobileQuery.matches || event.touches.length !== 1 || editingId) return;
+      // Đang lọc hoặc chỉ xem thì không đổi thứ tự được
+      if (!expenseBody.querySelector('.col-stt.is-draggable')) return;
+      const row = event.target.closest('tr[data-row-id]');
+      if (!row || event.target.closest('select, input, textarea, button:not(.row-summary-btn)')) return;
+      const { clientX: x, clientY: y } = event.touches[0];
+      press = { row, x, y, timer: setTimeout(lift, 450) };
+    },
+    { passive: true },
+  );
+  expenseBody.addEventListener(
+    'touchmove',
+    (event) => {
+      const { clientX: x, clientY: y } = event.touches[0];
+      if (drag) {
+        event.preventDefault();
+        drag.y = y;
+        moveDrag();
+      } else if (press && Math.hypot(x - press.x, y - press.y) > 8) {
+        cancelPress();
+      }
+    },
+    { passive: false },
+  );
+  ['touchend', 'touchcancel'].forEach((type) => {
+    expenseBody.addEventListener(type, (event) => {
+      cancelPress();
+      if (!drag) return;
+      if (event.cancelable) event.preventDefault();
+      endDrag(type === 'touchend');
+    });
+  });
+  expenseBody.addEventListener('contextmenu', (event) => {
+    if (mobileQuery.matches && event.target.closest('tr[data-row-id]:not(.is-editing)')) {
+      event.preventDefault();
+    }
+  });
+  expenseBody.addEventListener(
+    'click',
+    (event) => {
+      if (!swallowClick) return;
+      event.preventDefault();
+      event.stopPropagation();
+    },
+    true,
+  );
 
   new MutationObserver(sync).observe(expenseBody, { childList: true });
   if (actionsBar) {
@@ -445,4 +563,17 @@ if (expenseBody) {
     });
   });
   sync();
+}
+
+// Vùng còn nhìn thấy (trừ bàn phím, thanh địa chỉ) để popup luôn nằm giữa
+if (window.visualViewport) {
+  const syncViewport = () => {
+    const root = document.documentElement;
+    if (window.visualViewport.scale > 1.01) return;
+    root.style.setProperty('--vvh', `${Math.round(window.visualViewport.height)}px`);
+    root.style.setProperty('--vv-top', `${Math.round(window.visualViewport.offsetTop)}px`);
+  };
+  window.visualViewport.addEventListener('resize', syncViewport);
+  window.visualViewport.addEventListener('scroll', syncViewport);
+  syncViewport();
 }

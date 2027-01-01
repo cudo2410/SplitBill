@@ -10,6 +10,8 @@ import {
   authenticatePasswordAccount,
   toPublicAccount,
   updateAccountProfile,
+  updateAccountPassword,
+  updateAccountEmail,
 } from '../services/accounts.js';
 
 const router = Router();
@@ -216,6 +218,24 @@ router.put('/profile', requireAuth, async (req, res, next) => {
       ok: true,
       account: toPublicAccount(updated),
     });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/password', requireAuth, async (req, res, next) => {
+  try {
+    const updated = await updateAccountPassword(req.account.account_id, req.body || {});
+    return res.json({ ok: true, account: toPublicAccount(updated) });
+  } catch (err) {
+    return next(err);
+  }
+});
+
+router.put('/email', requireAuth, async (req, res, next) => {
+  try {
+    const updated = await updateAccountEmail(req.account.account_id, req.body || {});
+    return res.json({ ok: true, account: toPublicAccount(updated) });
   } catch (err) {
     return next(err);
   }

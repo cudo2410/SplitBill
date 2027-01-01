@@ -1,4 +1,5 @@
 import { apiGet, apiPost, apiPut, apiPatch, apiDelete } from './api.js';
+import { startBusy, playLeave } from './busy.js';
 import { initThemeToggle } from './theme.js';
 import { enhanceDialog, openModal, closeModal } from './dialog.js';
 import { renderUserMenu } from './user-menu.js';
@@ -65,8 +66,6 @@ const tripTitle = document.getElementById('trip-title');
 const editTripTitleBtn = document.getElementById('edit-trip-title-btn');
 const editTripTitleForm = document.getElementById('edit-trip-title-form');
 const editTripTitleInput = document.getElementById('edit-trip-title-input');
-const saveTripTitleBtn = document.getElementById('save-trip-title-btn');
-const cancelTripTitleBtn = document.getElementById('cancel-trip-title-btn');
 const tripTitleWrap = editTripTitleBtn?.closest('.trip-title-wrap') || null;
 const tripCodePill = document.getElementById('trip-code-pill');
 const roleBadge = document.getElementById('role-badge');
@@ -153,8 +152,6 @@ const qrAccountLabel = document.getElementById('qr-account-label');
 const qrOwnerRow = document.getElementById('qr-owner-row');
 const qrOwnerLabel = document.getElementById('qr-owner-label');
 const qrAmountLabel = document.getElementById('qr-amount-label');
-const copyQrAccountBtn = document.getElementById('copy-qr-account-btn');
-const copyQrAmountBtn = document.getElementById('copy-qr-amount-btn');
 const markTransferDoneBtn = document.getElementById('mark-transfer-done-btn');
 
 const openReceiptScanBtn = document.getElementById('open-receipt-scan-btn');
@@ -543,13 +540,19 @@ expenseTbody.addEventListener('expense-redo', () => {
   performRedo();
 });
 
-expenseTbody.addEventListener('row-move', (event) => {
+// Giữ và kéo trên điện thoại: chuyển dòng tới ngay trước beforeId (null là cuối bảng)
+expenseTbody.addEventListener('row-drop', (event) => {
   if (!canUserEdit() || hasActiveExpenseFilter()) return;
-  const from = tableRows.findIndex((r) => r.id === event.detail.id);
-  const to = from + event.detail.delta;
-  if (from < 0 || to < 0 || to >= tableRows.length) return;
+  const { id, beforeId } = event.detail;
+  const from = tableRows.findIndex((r) => r.id === id);
+  if (from < 0 || id === beforeId) return;
+  let to = beforeId ? tableRows.findIndex((r) => r.id === beforeId) : tableRows.length;
+  if (to < 0) return;
+  if (to > from) to -= 1;
+  if (to === from) return;
   pushUndoSnapshot();
-  [tableRows[from], tableRows[to]] = [tableRows[to], tableRows[from]];
+  const [moved] = tableRows.splice(from, 1);
+  tableRows.splice(to, 0, moved);
   renderExpenseTable();
   recomputeLiveSummary();
   scheduleAutoSave();
@@ -558,7 +561,9 @@ expenseTbody.addEventListener('row-move', (event) => {
 function autoResizeTextarea(el) {
   if (!el) return;
   el.style.height = 'auto';
-  el.style.height = `${Math.max(34, el.scrollHeight)}px`;
+  // Cộng thêm viền, nếu không dòng cuối bị cắt mất vài pixel
+  const border = el.offsetHeight - el.clientHeight;
+  el.style.height = `${Math.max(34, el.scrollHeight + border)}px`;
 }
 
 function resizeAllItemTextareas() {
@@ -566,6 +571,16 @@ function resizeAllItemTextareas() {
     autoResizeTextarea(el);
   });
 }
+
+// Bảng đổi bề rộng (thu cửa sổ, xoay máy, hiện lại tab) thì tính lại chiều cao ô tên
+let itemTableWidth = 0;
+new ResizeObserver(([entry]) => {
+  const width = Math.round(entry.contentRect.width);
+  if (!width || width === itemTableWidth) return;
+  itemTableWidth = width;
+  requestAnimationFrame(resizeAllItemTextareas);
+}).observe(expenseTbody.closest('table'));
+document.fonts.ready.then(resizeAllItemTextareas);
 
 document.addEventListener('keydown', (event) => {
   if (!canUserEdit()) return;
@@ -841,7 +856,7 @@ async function persistImmediate(nextData, successMessage) {
   autoSaveTimer = null;
 
   if (isSaving) {
-    showToast('Đang lưu thay đổi trước đó, vui lòng chờ giây lát', 'error');
+    showToast('Đang lưu, vui lòng chờ', 'error');
     return false;
   }
 
@@ -1167,18 +1182,15 @@ function renderFilterDropdown() {
     activeConsumerFilterId = '';
   }
 
-  // Mobile xếp 2 select một hàng nên dùng nhãn ngắn
-  const compact = window.matchMedia(
-    '(max-width: 719px) and (pointer: coarse)',
-  ).matches;
+  // Mục đầu là nhãn của ô, để nguyên nghĩa là tất cả
   populateMemberFilterSelect(
     payerFilterSelect,
-    compact ? 'Người trả' : 'Người thanh toán: Tất cả',
+    'Người thanh toán',
     activePayerFilterId,
   );
   populateMemberFilterSelect(
     consumerFilterSelect,
-    compact ? 'Người dùng' : 'Người dùng: Tất cả',
+    'Người dùng',
     activeConsumerFilterId,
   );
   updateFilterSummaryBanner();
@@ -2012,6 +2024,8 @@ function addItemRow() {
   recomputeLiveSummary();
   scheduleAutoSave();
 
+  expenseTbody.querySelector(`tr[data-row-id="${newRow.id}"]`)?.classList.add('is-new');
+
   const newInput = expenseTbody.querySelector(
     `tr[data-row-id="${newRow.id}"] [data-field="name"]`,
   );
@@ -2055,6 +2069,8 @@ function addPayerRow() {
   recomputeLiveSummary();
   scheduleAutoSave();
 
+  expenseTbody.querySelector(`tr[data-row-id="${newRow.id}"]`)?.classList.add('is-new');
+
   const selectEl = expenseTbody.querySelector(
     `tr[data-row-id="${newRow.id}"] select.payer-select`,
   );
@@ -2066,15 +2082,36 @@ function deleteRow(rowId) {
   if (activePopoverItemId === rowId) closeConsumerPopover();
   pushUndoSnapshot();
   tableRows = tableRows.filter((r) => r.id !== rowId);
-  renderExpenseTable();
   recomputeLiveSummary();
   scheduleAutoSave();
+
+  const tr = expenseTbody.querySelector(`tr[data-row-id="${rowId}"]`);
+  playLeave(tr).then(() => {
+    // Nếu bảng đã được vẽ lại trong lúc chờ thì không vẽ nữa, tránh mất ô đang nhập
+    if (!tr || tr.isConnected) renderExpenseTable();
+  });
 }
 
 addItemRowBtn.addEventListener('click', addItemRow);
 addPayerRowBtn.addEventListener('click', addPayerRow);
 
 // ===== Thống kê Table (Right Column) =====
+// Cùng điều kiện với mobile.css
+const phoneQuery = window.matchMedia('(max-width: 719px) and (pointer: coarse)');
+const openStatRows = new Set();
+async function crossfade(node, change) {
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    change();
+    return;
+  }
+  const out = node.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 250, fill: 'forwards' });
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  change();
+  out.cancel();
+  node.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 250 });
+  await new Promise((resolve) => setTimeout(resolve, 250));
+}
+
 function renderSettlementTable() {
   const members = currentSummary.members;
   const canEdit = canUserEdit();
@@ -2102,7 +2139,21 @@ function renderSettlementTable() {
     nameBtn.className = 'member-name-btn';
     nameBtn.textContent = getMemberShortName(m.id);
     nameBtn.title = `${m.name} - Bấm để xem chi tiết`;
-    nameBtn.addEventListener('click', () => openBreakdownModal(m));
+    nameBtn.addEventListener('click', () => {
+      if (!phoneQuery.matches) openBreakdownModal(m);
+    });
+    if (phoneQuery.matches) {
+      nameBtn.title = '';
+      nameBtn.setAttribute('aria-expanded', String(openStatRows.has(m.id)));
+      tr.classList.toggle('is-open', openStatRows.has(m.id));
+    }
+    tr.addEventListener('click', (event) => {
+      if (!phoneQuery.matches || event.target.closest('.settle-toggle, .col-detail')) return;
+      const open = tr.classList.toggle('is-open');
+      nameBtn.setAttribute('aria-expanded', String(open));
+      if (open) openStatRows.add(m.id);
+      else openStatRows.delete(m.id);
+    });
     nameWrap.appendChild(nameBtn);
     if (
       currentAccount &&
@@ -2147,20 +2198,42 @@ function renderSettlementTable() {
     if (canEdit) {
       settleBtn.addEventListener('click', async () => {
         const shortName = getMemberShortName(m.id);
+        // Đổi trạng thái ngay, lưu lỗi thì trả lại. Chữ cũ mờ đi rồi chữ mới hiện ra
+        const showState = (settled) =>
+          crossfade(settleBtn, () => {
+            settleBtn.setAttribute('aria-pressed', String(settled));
+            settleBtn.textContent = settled ? 'Đã thanh toán' : 'Chưa thanh toán';
+          });
+        const next = !m.is_settled;
+        const done = startBusy(settleBtn);
+        await showState(next);
+        // Lấy danh sách sau khi chờ, để không ghi đè người vừa được bấm cùng lúc
         const nextMembers = getMembers().map((orig) =>
-          orig.id === m.id ? { ...orig, is_settled: !orig.is_settled } : orig,
+          orig.id === m.id ? { ...orig, is_settled: next } : orig,
         );
         const latestBills = tableRowsToBills(tableRows);
-        await persistImmediate(
+        const ok = await persistImmediate(
           { ...currentTrip.data, members: nextMembers, bills: latestBills },
-          !m.is_settled
-            ? `Đã đánh dấu ${shortName} thanh toán`
-            : `Đã chuyển ${shortName} về chưa thanh toán`,
+          `${shortName}: ${next ? 'Đã thanh toán' : 'Chưa thanh toán'}`,
         );
+        if (!ok) {
+          await showState(!next);
+          done();
+        }
       });
     }
     tdStatus.appendChild(settleBtn);
     tr.appendChild(tdStatus);
+
+    const tdDetail = document.createElement('td');
+    tdDetail.className = 'col-detail';
+    const detailBtn = document.createElement('button');
+    detailBtn.type = 'button';
+    detailBtn.className = 'btn btn-sm';
+    detailBtn.textContent = 'Món đã dùng và ngân hàng';
+    detailBtn.addEventListener('click', () => openBreakdownModal(m));
+    tdDetail.appendChild(detailBtn);
+    tr.appendChild(tdDetail);
 
     settlementTbody.appendChild(tr);
   });
@@ -2332,7 +2405,8 @@ function getUnclaimedMembers() {
 }
 
 function renderClaimBar() {
-  if (!claimIdentityBar || !currentTrip || !currentAccount) {
+  // Khách chưa đăng nhập vẫn thấy khung, bấm xác nhận thì mới phải đăng nhập
+  if (!claimIdentityBar || !currentTrip) {
     claimIdentityBar?.classList.add('hidden');
     return;
   }
@@ -2343,6 +2417,9 @@ function renderClaimBar() {
     return;
   }
 
+  // Giữ tên đang chọn, kể cả tên đã chọn trước khi chuyển sang đăng nhập
+  const picked = claimMemberSelect.value || readClaimPick();
+
   claimMemberSelect.replaceChildren();
   unclaimed.forEach((m) => {
     const opt = document.createElement('option');
@@ -2350,7 +2427,33 @@ function renderClaimBar() {
     opt.textContent = m.name || getMemberShortName(m.id);
     claimMemberSelect.appendChild(opt);
   });
+  if (unclaimed.some((m) => m.id === picked)) claimMemberSelect.value = picked;
   claimIdentityBar.classList.remove('hidden');
+}
+
+function claimPickKey() {
+  return `splitbill_claim_pick:${currentTrip.trip_code}`;
+}
+
+function readClaimPick() {
+  try {
+    return sessionStorage.getItem(claimPickKey()) || '';
+  } catch {
+    return '';
+  }
+}
+
+async function goToLoginForClaim(memberId) {
+  try {
+    sessionStorage.setItem(claimPickKey(), memberId);
+  } catch {
+    // Trình duyệt chặn lưu thì sau khi đăng nhập chọn lại tên
+  }
+  if (hasUnsavedChanges && canUserEdit()) {
+    await flushAutoSave({ silent: true });
+  }
+  const returnTo = encodeURIComponent(`${window.location.pathname}${window.location.search}`);
+  window.location.href = `/login.html?returnTo=${returnTo}`;
 }
 
 async function claimMemberById(memberId) {
@@ -2399,19 +2502,27 @@ async function unclaimCurrentMember() {
 claimMemberBtn.addEventListener('click', async () => {
   const selectedId = claimMemberSelect.value;
   if (!selectedId) return;
-  claimMemberBtn.disabled = true;
+  if (!currentAccount) {
+    await goToLoginForClaim(selectedId);
+    return;
+  }
+  const done = startBusy(claimMemberBtn, 'Đang liên kết');
   await claimMemberById(selectedId);
-  claimMemberBtn.disabled = false;
+  done();
 });
 
 // ===== Inline Edit Trip Title =====
 function openTripTitleEditor() {
   if (!currentTrip || !canUserEdit()) return;
   editTripTitleInput.value = currentTrip.title || '';
+  // Gõ thẳng trên tiêu đề: ô nhập mang đúng kiểu chữ của tiêu đề
+  const { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing } = getComputedStyle(tripTitle);
+  Object.assign(editTripTitleInput.style, { fontFamily, fontSize, fontWeight, lineHeight, letterSpacing });
   tripTitleWrap?.classList.add('hidden');
   editTripTitleForm.classList.remove('hidden');
   editTripTitleInput.focus();
-  editTripTitleInput.select();
+  const end = editTripTitleInput.value.length;
+  editTripTitleInput.setSelectionRange(end, end);
 }
 
 function closeTripTitleEditor() {
@@ -2419,32 +2530,27 @@ function closeTripTitleEditor() {
   tripTitleWrap?.classList.remove('hidden');
 }
 
-editTripTitleBtn.addEventListener('click', openTripTitleEditor);
-cancelTripTitleBtn.addEventListener('click', closeTripTitleEditor);
+function showTripTitle() {
+  const titleText = currentTrip.title || 'Cuộc vui chưa đặt tên';
+  tripTitle.textContent = titleText;
+  document.title = `${titleText} - SplitBill`;
+}
 
-editTripTitleInput.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') {
-    event.preventDefault();
-    closeTripTitleEditor();
-    editTripTitleBtn.focus();
-  }
-});
-
-editTripTitleForm.addEventListener('submit', async (event) => {
-  event.preventDefault();
+// Hiện tên mới ngay rồi mới lưu, lỗi thì trả lại tên cũ
+async function saveTripTitle() {
+  if (editTripTitleForm.classList.contains('hidden')) return;
+  closeTripTitleEditor();
   if (!currentTrip || !canUserEdit()) return;
+  const previous = currentTrip.title || '';
   const nextTitle = editTripTitleInput.value.replace(/\s+/g, ' ').trim();
   if (!nextTitle) {
     showToast('Tên cuộc vui không được để trống', 'error');
-    editTripTitleInput.focus();
     return;
   }
-  if (nextTitle === (currentTrip.title || '').trim()) {
-    closeTripTitleEditor();
-    return;
-  }
+  if (nextTitle === previous.trim()) return;
 
-  saveTripTitleBtn.disabled = true;
+  currentTrip.title = nextTitle;
+  showTripTitle();
   try {
     const res = await apiPatch(
       `/api/trips/code/${encodeURIComponent(currentTrip.trip_code)}/title`,
@@ -2454,18 +2560,31 @@ editTripTitleForm.addEventListener('submit', async (event) => {
     if (res?.trip?.updated_at) {
       currentTrip.updated_at = res.trip.updated_at;
     }
-    const titleText = currentTrip.title || 'Cuộc vui chưa đặt tên';
-    tripTitle.textContent = titleText;
-    document.title = `${titleText} - SplitBill`;
+    showTripTitle();
     syncTripUpdatedLabel();
     recordRecentViewedTrip(currentTrip, currentSummary);
-    closeTripTitleEditor();
     showToast('Đã cập nhật tên cuộc vui');
   } catch (err) {
+    currentTrip.title = previous;
+    showTripTitle();
     showToast(err.message || 'Không thể cập nhật tên cuộc vui', 'error');
-  } finally {
-    saveTripTitleBtn.disabled = false;
   }
+}
+
+editTripTitleBtn.addEventListener('click', openTripTitleEditor);
+editTripTitleInput.addEventListener('blur', saveTripTitle);
+
+editTripTitleInput.addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeTripTitleEditor();
+    editTripTitleBtn.focus();
+  }
+});
+
+editTripTitleForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  saveTripTitle();
 });
 
 // ===== Share Modal =====
@@ -2581,12 +2700,15 @@ addMemberForm.addEventListener('submit', async (event) => {
   ];
 
   const latestBills = tableRowsToBills(tableRows);
-  addMemberBtn.disabled = true;
+  const done = startBusy(addMemberBtn, 'Đang thêm');
   const ok = await persistImmediate(
     { ...currentTrip.data, members: nextMembers, bills: latestBills },
     `Đã thêm "${name}"`,
   );
-  addMemberBtn.disabled = false;
+  if (getMembers().some((m) => m.name === name)) {
+    settlementTbody.lastElementChild?.classList.add('is-new');
+  }
+  done();
   if (ok) newMemberInput.value = '';
 });
 
@@ -2619,12 +2741,12 @@ memberBankForm.addEventListener('submit', async (event) => {
   );
 
   const latestBills = tableRowsToBills(tableRows);
-  memberBankSubmit.disabled = true;
+  const done = startBusy(memberBankSubmit, 'Đang lưu');
   const ok = await persistImmediate(
     { ...currentTrip.data, members: nextMembers, bills: latestBills },
     'Đã lưu thông tin ngân hàng',
   );
-  memberBankSubmit.disabled = false;
+  done();
   if (ok) closeModal(memberBankDialog);
 });
 
@@ -2744,9 +2866,9 @@ function openBreakdownModal(memberSummary) {
     claimBtn.className = 'btn btn-primary btn-sm';
     claimBtn.textContent = `Tôi là ${shortName}`;
     claimBtn.addEventListener('click', async () => {
-      claimBtn.disabled = true;
+      const done = startBusy(claimBtn, 'Đang liên kết');
       const ok = await claimMemberById(memberSummary.id);
-      claimBtn.disabled = false;
+      done();
       if (ok) closeModal(breakdownDialog);
     });
     detailClaimBox.appendChild(hint);
@@ -2761,9 +2883,9 @@ function openBreakdownModal(memberSummary) {
     unclaimBtn.className = 'btn btn-danger-ghost btn-sm';
     unclaimBtn.textContent = 'Hủy liên kết';
     unclaimBtn.addEventListener('click', async () => {
-      unclaimBtn.disabled = true;
+      const done = startBusy(unclaimBtn, 'Đang hủy');
       const ok = await unclaimCurrentMember();
-      unclaimBtn.disabled = false;
+      done();
       if (ok) closeModal(breakdownDialog);
     });
     detailClaimBox.appendChild(hint);
@@ -2811,12 +2933,12 @@ detailDeleteMemberBtn.addEventListener('click', async () => {
   });
 
   const nextBills = tableRowsToBills(nextRows);
-  detailDeleteMemberBtn.disabled = true;
+  const done = startBusy(detailDeleteMemberBtn, 'Đang xóa');
   const ok = await persistImmediate(
     { ...currentTrip.data, members: nextMembers, bills: nextBills },
     `Đã xóa thành viên "${memberName}"`,
   );
-  detailDeleteMemberBtn.disabled = false;
+  done();
   if (ok) closeModal(breakdownDialog);
 });
 
@@ -2853,7 +2975,6 @@ function openVietQrModal(transfer) {
 
   qrAmountLabel.textContent = formatVnd(transfer.amount);
 
-  copyQrAccountBtn.disabled = !account;
 
   const qrUrl = buildVietQrUrl({
     bankBin: transfer.toBank?.bank_bin,
@@ -2895,12 +3016,12 @@ markTransferDoneBtn.addEventListener('click', async () => {
     orig.id === fromId ? { ...orig, is_settled: true } : orig,
   );
   const latestBills = tableRowsToBills(tableRows);
-  markTransferDoneBtn.disabled = true;
+  const done = startBusy(markTransferDoneBtn, 'Đang lưu');
   const ok = await persistImmediate(
     { ...currentTrip.data, members: nextMembers, bills: latestBills },
     `Đã đánh dấu ${fromShort} đã chuyển khoản`,
   );
-  markTransferDoneBtn.disabled = false;
+  done();
   if (ok) closeModal(vietQrDialog);
 });
 
@@ -2914,12 +3035,20 @@ async function copyText(text, label) {
   }
 }
 
-copyQrAccountBtn.addEventListener('click', () =>
-  copyText(activeQrPayload.account, 'số tài khoản'),
-);
-copyQrAmountBtn.addEventListener('click', () =>
-  copyText(activeQrPayload.amount, 'số tiền'),
-);
+// Nhấp đúp (hoặc Enter) vào số để sao chép
+function bindCopyValue(node, key, label) {
+  const copy = () => {
+    if (activeQrPayload[key]) copyText(activeQrPayload[key], label);
+  };
+  node.addEventListener('dblclick', copy);
+  node.addEventListener('keydown', (event) => {
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    event.preventDefault();
+    copy();
+  });
+}
+bindCopyValue(document.getElementById('qr-account-label'), 'account', 'số tài khoản');
+bindCopyValue(document.getElementById('qr-amount-label'), 'amount', 'số tiền');
 
 function recordRecentViewedTrip(trip, summary) {
   if (!trip?.trip_code) return;
@@ -3299,8 +3428,10 @@ function renderScanItemsTable() {
     delBtn.setAttribute('aria-label', 'Xóa dòng');
     delBtn.addEventListener('click', () => {
       scanState.items = scanState.items.filter((it) => it.id !== item.id);
-      renderScanItemsTable();
       updateScanTotalsAndMismatch();
+      playLeave(tr).then(() => {
+        if (tr.isConnected) renderScanItemsTable();
+      });
     });
     tdDel.appendChild(delBtn);
     tr.appendChild(tdDel);
@@ -3395,7 +3526,7 @@ async function runReceiptScanRequest({
     applyScanResponse(data);
     stopScanProgress(100);
     if (scanState.isMinimized) {
-      showToast('Đã quét xong hóa đơn - bấm cửa sổ góc phải để xem');
+      showToast('Quét xong - mở cửa sổ góc phải');
     }
   } catch (err) {
     if (reqToken !== scanRequestToken) return;
@@ -3428,6 +3559,7 @@ async function handleReceiptFileSelected(rawFile) {
   }
 
   const compressToken = ++scanRequestToken;
+  scanState.items = [];
   scanState.hasActiveSession = true;
   scanState.status = 'scanning';
   scanState.tier = 'default';
@@ -3479,8 +3611,9 @@ receiptDropzone.addEventListener('keydown', (event) => {
     receiptFileInput.click();
   }
 });
+// Giữ nguyên trang rà soát, chỉ thay ảnh khi đã chọn xong
 receiptPickAnotherBtn.addEventListener('click', () => {
-  resetReceiptScanDialog();
+  receiptFileInput.value = '';
   receiptFileInput.click();
 });
 receiptFileInput.addEventListener('change', () => {
@@ -3543,7 +3676,7 @@ scanApplyBtn.addEventListener('click', async () => {
   if (!currentTrip || !canUserEdit() || scanState.items.length === 0) return;
   const members = getMembers();
   if (members.length === 0) {
-    showToast('Hãy thêm ít nhất 1 thành viên trước khi thêm hóa đơn', 'error');
+    showToast('Hãy thêm thành viên trước', 'error');
     return;
   }
 
@@ -3591,12 +3724,12 @@ scanApplyBtn.addEventListener('click', async () => {
   const nextRows = [...tableRows, ...newRows];
   const nextBills = tableRowsToBills(nextRows);
 
-  scanApplyBtn.disabled = true;
+  const done = startBusy(scanApplyBtn, 'Đang thêm');
   const ok = await persistImmediate(
     { ...currentTrip.data, bills: nextBills },
     `Đã thêm ${newRows.length - 1} mặt hàng từ hóa đơn vào bảng chi tiêu`,
   );
-  scanApplyBtn.disabled = false;
+  done();
   if (ok) {
     pushUndoSnapshot(prevRowsSnapshot);
     resetReceiptScanDialog();

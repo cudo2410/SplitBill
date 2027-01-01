@@ -22,7 +22,8 @@
       // Chờ chuyển động đóng xong rồi mới gỡ
       setTimeout(() => box.remove(), 260);
     } else {
-      box.remove();
+      box.classList.add('is-closing');
+      setTimeout(() => box.remove(), 140);
     }
     if (focus && select.isConnected) select.focus({ preventScroll: true });
   }

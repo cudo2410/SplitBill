@@ -40,7 +40,7 @@ Tài liệu dùng chung cho cả **Antigravity** và **Claude Code** khi làm vi
 ## 3. Quy ước giao diện & code (bắt buộc)
 
 - **Tách riêng hoàn toàn HTML / CSS / JS:** Cấm tuyệt đối inline `<script>`, `<style>`, hoặc thuộc tính `style="..."` trong các file `.html`.
-- **Typography & Theme:** Font **`Google Sans`** toàn web; hỗ trợ đầy đủ **Sáng / Tối** (`data-theme="light" | "dark"`), hiệu ứng chuyển theme mượt và tôn trọng `prefers-reduced-motion: reduce`.
+- **Typography & Theme:** Font **`Google Sans`** toàn web (kể cả mã và số tài khoản); hỗ trợ đầy đủ **Sáng / Tối** (`data-theme="light" | "dark"`), hiệu ứng chuyển theme mượt và tôn trọng `prefers-reduced-motion: reduce`.
 - **Ngôn ngữ & ký tự:**
   - Giao diện tiếng Việt gọn gàng, tối giản.
   - Dùng dấu **`-`** thay cho `·`, `—`, `–`.
@@ -48,8 +48,8 @@ Tài liệu dùng chung cho cả **Antigravity** và **Claude Code** khi làm vi
   - **Không để dấu `.` ở cuối** các thông báo toast ở dưới màn hình.
 - **Loading & Cold-start:**
   - Trang giữ skeleton đồng bộ toàn trang (`topbar.is-loading` + skeleton nội dung) chờ đủ các request khởi tạo rồi mới fade-in cùng lúc (`~0.95s`).
-  - `public/js/warmup.js` gọi `GET /api/ping`: chỉ hiện màn hình chờ khởi động server khi chậm hơn `2.2s` hoặc gặp lỗi `502`/`503`/`504`.
-  - Khi người dùng đang mở mini-game chia nhẩm trong màn hình chờ mà server sẵn sàng (`200 OK`), giữ màn hình và hiện banner `Máy chủ đã kết nối sẵn sàng` kèm nút `Tạo cuộc vui ngay`.
+  - `public/js/warmup.js`: lần đầu trong phiên chạy intro 5 giây (hóa đơn tách đôi), máy chủ chưa sẵn sàng thì chuyển sang vòng chờ lặp có thanh tiến độ (ước theo thời gian), nối được `GET /api/ping` thì mờ dần vào app. Không có nút bỏ qua.
+  - Tải lại hoặc chuyển trang trong cùng phiên: bỏ intro, chỉ hiện vòng chờ khi chậm hơn `2.2s`. Quá `90s` hiện nút `Thử kết nối lại`.
 - **Phân quyền ở Backend:** Cột `share_permission` chỉ nhận `view` hoặc `edit`, mọi API ghi dữ liệu bắt buộc kiểm tra quyền tại Server (không tin tham số URL).
 
 ## 4. Quy trình làm việc & Git
@@ -70,7 +70,7 @@ Tài liệu dùng chung cho cả **Antigravity** và **Claude Code** khi làm vi
 - Trang chủ nhập mã cuộc vui (không cần đăng nhập) & Tab **Cuộc vui của bạn** (kéo ngang `Đã xem gần đây` tối đa 10 mục, lọc vai trò bằng dropdown, sắp xếp theo thời gian/chi tiêu, lịch chọn khoảng ngày kiểu Meta, xóa tại chỗ không reload trang).
 - Trang chi tiết cuộc vui: bảng nhập món theo cụm thanh toán, định dạng số có dấu `.`, kéo đổi thứ tự dòng theo ô STT, hoàn tác `Ctrl+Z`, Quét hóa đơn + cửa sổ thu nhỏ kèm vòng tiến độ, xem ảnh hóa đơn thu phóng/di chuyển, Thống kê gộp chung, Gợi ý chuyển khoản gom đầu mối + popup VietQR dàn ngang, sửa tên cuộc vui, xóa thành viên, nhận danh tính **Tôi là [Tên]**.
 - Bộ logo hóa đơn tách đôi (`public/assets/logo.svg`, `public/assets/logo-512.png`) + favicon.
-- Hạ tầng Vercel FE proxy (`vercel.json`), route nhẹ `GET /api/ping`, màn hình chờ khởi động server (`warmup.js` / `warmup.css`) có mẹo xoay vòng và mini-game chia nhẩm.
+- Hạ tầng Vercel FE proxy (`vercel.json`), route nhẹ `GET /api/ping`, intro mở app và vòng chờ máy chủ (`warmup.js` / `warmup.css`).
 
 ### Chưa phát triển (để làm sau)
 - Tab **Hội chí cốt** (danh bạ bạn bè & nhóm mẫu thêm nhanh).

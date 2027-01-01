@@ -180,7 +180,7 @@ function setAuthMode(nextMode, { pushHistory = true, animate = true } = {}) {
       } else {
         emailInput.focus({ preventScroll: true });
       }
-    }, 230);
+    }, 250);
   } else {
     applyModeContent(mode);
     document.body.classList.remove('mode-switching');
@@ -378,6 +378,7 @@ authForm.addEventListener('submit', async (event) => {
 
   const copy = MODE_CONTENT[currentMode];
   submitBtn.disabled = true;
+  submitBtn.classList.add('is-busy');
   submitBtn.textContent = copy.submitBusyLabel;
 
   try {
@@ -403,6 +404,7 @@ authForm.addEventListener('submit', async (event) => {
       err.message || (currentMode === 'register' ? 'Đăng ký thất bại.' : 'Đăng nhập thất bại.')
     );
     submitBtn.disabled = false;
+    submitBtn.classList.remove('is-busy');
     submitBtn.textContent = copy.submitLabel;
   }
 });

@@ -1,3 +1,4 @@
+/* Intro mở app và vòng chờ máy chủ */
 .warmup-overlay {
   position: fixed;
   inset: 0;
@@ -5,399 +6,359 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 14px;
-  background: color-mix(in srgb, var(--bg) 82%, transparent);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  font-family: inherit;
+  padding: 24px;
+  overflow: hidden;
+  background: var(--bg);
   color: var(--text);
-  opacity: 0;
-  animation: warmup-fade-in 0.35s ease forwards;
-  overflow-y: auto;
+  text-align: center;
+  transition: opacity 600ms ease, background-color 700ms ease;
 }
 
 .warmup-overlay.is-leaving {
-  animation: none;
   opacity: 0;
-  transition: opacity 0.4s ease;
   pointer-events: none;
 }
 
-.warmup-card {
-  width: min(460px, calc(100vw - 28px));
-  margin: auto;
-  padding: 24px 22px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-xs), 0 12px 40px rgba(14, 16, 19, 0.12);
-  display: flex;
-  flex-direction: column;
-  gap: 18px;
-}
-
-.warmup-head {
+.warmup-stage {
   display: flex;
   flex-direction: column;
   align-items: center;
-  text-align: center;
-  gap: 6px;
+  margin: auto;
+  transition: transform 600ms cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.is-leaving .warmup-stage {
+  transform: scale(1.08);
 }
 
 .warmup-logo {
-  width: 48px;
-  height: 48px;
-  animation: warmup-pulse 2s ease-in-out infinite;
+  width: clamp(112px, 30vw, 148px);
+  height: clamp(112px, 30vw, 148px);
+  margin-bottom: 20px;
+  overflow: visible;
 }
 
-.warmup-title {
+.warmup-brand {
+  margin: 0;
+  font-size: clamp(1.8rem, 7vw, 2.4rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.warmup-tagline {
   margin: 6px 0 0;
-  font-size: 1.2rem;
-  font-weight: 700;
-  color: var(--text);
-}
-
-.warmup-elapsed {
-  margin: 0;
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: var(--primary);
-  font-variant-numeric: tabular-nums;
-}
-
-.warmup-note {
-  margin: 0;
-  font-size: 0.85rem;
   color: var(--text-secondary);
-  line-height: 1.5;
-}
-
-.warmup-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
-}
-
-.warmup-step {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 6px;
-  text-align: center;
-  font-size: 0.78rem;
-  color: var(--muted);
-  transition: color 0.3s ease;
-}
-
-.warmup-step-dot {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: grid;
-  place-items: center;
-  font-size: 0.75rem;
-  font-weight: 700;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
-  color: var(--muted);
-  transition: background 0.3s ease, color 0.3s ease, border-color 0.3s ease;
-}
-
-.warmup-step.is-active {
-  color: var(--text);
-  font-weight: 600;
-}
-
-.warmup-step.is-active .warmup-step-dot {
-  background: var(--primary-soft);
-  border-color: var(--primary);
-  color: var(--primary);
-}
-
-.warmup-step.is-done {
-  color: var(--ok-text);
-}
-
-.warmup-step.is-done .warmup-step-dot {
-  background: var(--ok-bg);
-  border-color: var(--ok-text);
-  color: var(--ok-text);
+  font-size: 0.95rem;
 }
 
 .warmup-progress {
-  --warmup-pct: 0%;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--surface-subtle);
-  border: 1px solid var(--border);
+  width: min(240px, 70vw);
+  height: 4px;
+  margin-top: 28px;
   overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--border);
+  visibility: hidden;
 }
 
 .warmup-progress-bar {
+  display: block;
   height: 100%;
-  width: var(--warmup-pct);
-  border-radius: inherit;
   background: var(--primary);
-  transition: width 0.6s ease;
+  transform: scaleX(var(--warmup-pct, 0));
+  transform-origin: left center;
+  transition: transform 300ms linear;
 }
 
-.warmup-tip-card {
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--primary-soft);
-  color: var(--text);
-  font-size: 0.88rem;
+.is-waiting .warmup-progress {
+  visibility: visible;
+  animation: warmup-rise 400ms ease both;
+}
+
+/* Giữ sẵn chỗ để logo không nhảy khi dòng trạng thái hiện ra */
+.warmup-status {
+  min-height: 3em;
+  max-width: 330px;
+  text-wrap: balance;
+  margin: 14px 0 0;
+  color: var(--muted);
+  font-size: 0.85rem;
   line-height: 1.5;
-  min-height: 3.6em;
+  visibility: hidden;
 }
 
-.warmup-tip-label {
-  display: block;
-  margin-bottom: 2px;
-  font-size: 0.72rem;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--primary);
+.is-waiting .warmup-status {
+  visibility: visible;
+  animation: warmup-rise 400ms ease both;
 }
 
-.warmup-tip-text {
-  display: block;
-  animation: warmup-swap 0.45s ease;
-}
-
-.warmup-timeout {
-  padding: 12px 14px;
+.warmup-retry {
+  margin-top: 8px;
+  padding: 10px 16px;
+  border: 0;
   border-radius: var(--radius);
-  background: var(--err-bg);
-  color: var(--err-text);
+  background: var(--primary);
+  color: var(--primary-fg);
+  font: inherit;
   font-size: 0.86rem;
-  line-height: 1.5;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  align-items: flex-start;
-}
-
-.warmup-ready-banner {
-  padding: 12px 14px;
-  border-radius: var(--radius);
-  background: var(--ok-bg);
-  border: 1px solid var(--ok-border, var(--ok-text));
-  color: var(--ok-text);
-  font-size: 0.92rem;
   font-weight: 600;
-  line-height: 1.5;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-  gap: 10px;
-  animation: warmup-swap 0.35s ease;
+  cursor: pointer;
 }
 
-.warmup-ready-text {
-  margin: 0;
-}
-
-.warmup-ready-banner .warmup-btn {
-  width: 100%;
-}
-
-.warmup-logo.is-ready {
-  animation: none;
-}
-
-.warmup-timeout[hidden],
-.warmup-note[hidden],
-.warmup-ready-banner[hidden],
-.warmup-game-panel[hidden] {
+.warmup-retry[hidden] {
   display: none;
 }
 
-.warmup-btn {
-  font: inherit;
-  font-size: 0.86rem;
-  font-weight: 600;
-  padding: 8px 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease;
+/* ===== Hóa đơn tách đôi ===== */
+.warmup-line {
+  transform-box: fill-box;
+  transform-origin: left center;
 }
 
-.warmup-btn:hover {
-  background: var(--surface-subtle);
-  border-color: var(--primary);
+.warmup-line.is-strong {
+  fill: #105ef5;
 }
 
-.warmup-btn-primary {
-  background: var(--primary);
-  border-color: var(--primary);
-  color: var(--primary-fg);
+.warmup-line.is-soft {
+  fill: #93c5fd;
 }
 
-.warmup-btn-primary:hover {
-  background: var(--primary);
-  opacity: 0.9;
+.warmup-half.is-top {
+  transform: translate(-3.5px, -2.5px);
 }
 
-.warmup-btn-ghost {
+.warmup-half.is-bottom {
+  transform: translate(3.5px, 2.5px);
+}
+
+.warmup-cut {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 1;
+  opacity: 0;
+}
+
+/* Chỉ hiện trong lúc intro chạy */
+.warmup-seam,
+.warmup-bit {
+  opacity: 0;
+}
+
+.warmup-bit {
+  fill: #93c5fd;
+}
+
+.bit-1 { --bit-x: -26px; --bit-y: -6px; }
+.bit-2 { --bit-x: -10px; --bit-y: 30px; }
+.bit-3 { --bit-x: 4px; --bit-y: -34px; }
+.bit-4 { --bit-x: 16px; --bit-y: 26px; }
+.bit-5 { --bit-x: 30px; --bit-y: -14px; }
+
+/* Viền giúp tờ giấy trắng nổi trên nền sáng, mờ đi khi ghép vào icon */
+.warmup-half path,
+.warmup-seam path {
+  stroke: #93c5fd;
+  stroke-width: 0.8;
+  stroke-opacity: 0;
+}
+
+/* ===== Intro 5 giây ===== */
+.is-intro .warmup-tile {
+  transform-origin: 64px 64px;
+  animation: warmup-pop 500ms cubic-bezier(0.34, 1.4, 0.64, 1) 3500ms both;
+}
+
+.is-intro .warmup-slip {
+  transform-origin: 64px 64px;
+  animation: warmup-fly-in 4s cubic-bezier(0.45, 0, 0.25, 1) both;
+}
+
+.is-intro .warmup-half path,
+.is-intro .warmup-seam path {
+  animation: warmup-edge 4s linear both;
+}
+
+.is-intro .warmup-line {
+  animation: warmup-print 300ms ease-out both;
+}
+
+.is-intro .line-1 { animation-delay: 1000ms; }
+.is-intro .line-2 { animation-delay: 1150ms; }
+.is-intro .line-3 { animation-delay: 1300ms; }
+.is-intro .line-4 { animation-delay: 1450ms; }
+
+.is-intro .warmup-seam {
+  animation: warmup-seam 4s steps(1, end) both;
+}
+
+.is-intro .warmup-cut {
+  stroke: var(--primary);
+  animation: warmup-cut 650ms ease-in-out 2200ms both;
+}
+
+.is-intro .warmup-half {
+  transform-origin: 64px 64px;
+}
+
+.is-intro .warmup-half.is-top {
+  animation: warmup-split-top 4s ease-in-out both;
+}
+
+.is-intro .warmup-half.is-bottom {
+  animation: warmup-split-bottom 4s ease-in-out both;
+}
+
+.is-intro .warmup-bit {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: warmup-bit 700ms ease-out 2500ms both;
+}
+
+.is-intro .warmup-brand {
+  animation: warmup-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) 4000ms both;
+}
+
+.is-intro .warmup-tagline {
+  animation: warmup-rise 500ms cubic-bezier(0.22, 1, 0.36, 1) 4300ms both;
+}
+
+/* ===== Vòng chờ: hai nửa tách ra ghép vào ===== */
+.is-waiting .warmup-half.is-top {
+  animation: warmup-breathe-top 2.2s ease-in-out infinite;
+}
+
+.is-waiting .warmup-half.is-bottom {
+  animation: warmup-breathe-bottom 2.2s ease-in-out infinite;
+}
+
+@keyframes warmup-pop {
+  from { opacity: 0; transform: scale(0.4); }
+}
+
+@keyframes warmup-fly-in {
+  0% { opacity: 0; transform: translateY(260px) rotate(-18deg) scale(1.7); }
+  5% { opacity: 1; }
+  27% { transform: translateY(-6px) rotate(4deg) scale(1.7); }
+  34%, 84% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1.7); }
+  96%, 100% { opacity: 1; transform: translateY(0) rotate(0deg) scale(1); }
+}
+
+@keyframes warmup-edge {
+  0%, 84% { stroke-opacity: 1; }
+  96%, 100% { stroke-opacity: 0; }
+}
+
+@keyframes warmup-print {
+  from { transform: scaleX(0); }
+}
+
+@keyframes warmup-seam {
+  0% { opacity: 1; }
+  62%, 100% { opacity: 0; }
+}
+
+@keyframes warmup-cut {
+  0% { opacity: 1; stroke-dashoffset: 1; }
+  70% { opacity: 1; stroke-dashoffset: 0; }
+  100% { opacity: 0; stroke-dashoffset: 0; }
+}
+
+@keyframes warmup-split-top {
+  0%, 62% { transform: translate(0, 0) rotate(0deg); }
+  70%, 84% { transform: translate(-13px, -10px) rotate(-7deg); }
+  96%, 100% { transform: translate(-3.5px, -2.5px) rotate(0deg); }
+}
+
+@keyframes warmup-split-bottom {
+  0%, 62% { transform: translate(0, 0) rotate(0deg); }
+  70%, 84% { transform: translate(13px, 10px) rotate(7deg); }
+  96%, 100% { transform: translate(3.5px, 2.5px) rotate(0deg); }
+}
+
+@keyframes warmup-bit {
+  0% { opacity: 0; transform: translate(0, 0); }
+  15% { opacity: 1; }
+  100% { opacity: 0; transform: translate(var(--bit-x), var(--bit-y)) rotate(160deg); }
+}
+
+@keyframes warmup-rise {
+  from { opacity: 0; transform: translateY(10px); }
+}
+
+@keyframes warmup-breathe-top {
+  0%, 100% { transform: translate(-3.5px, -2.5px); }
+  50% { transform: translate(0, 0); }
+}
+
+@keyframes warmup-breathe-bottom {
+  0%, 100% { transform: translate(3.5px, 2.5px); }
+  50% { transform: translate(0, 0); }
+}
+
+/* ===== Logo bay lên thanh đầu trang ===== */
+.warmup-overlay.is-flying {
   background: transparent;
-  color: var(--text-secondary);
-  font-weight: 500;
+  pointer-events: none;
 }
 
-.warmup-actions {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
+.is-flying .warmup-logo {
+  transform: translate(var(--fly-x), var(--fly-y)) scale(var(--fly-scale));
+  transition: transform 700ms cubic-bezier(0.65, 0, 0.35, 1);
 }
 
-.warmup-game-toggle {
-  width: 100%;
+.is-flying .warmup-half {
+  animation: none !important;
 }
 
-.warmup-game-panel {
-  padding: 14px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface-subtle);
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  animation: warmup-swap 0.3s ease;
+.warmup-overlay.is-flying .warmup-brand,
+.warmup-overlay.is-flying .warmup-tagline,
+.warmup-overlay.is-flying .warmup-progress,
+.warmup-overlay.is-flying .warmup-status,
+.warmup-overlay.is-flying .warmup-retry {
+  animation: none;
+  opacity: 0;
+  transition: opacity 250ms ease;
 }
 
-.warmup-game-top {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+html.is-logo-flying .topbar .brand-logo {
+  visibility: hidden;
 }
 
-.warmup-streak {
-  font-size: 0.78rem;
-  font-weight: 700;
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: var(--primary-soft);
-  color: var(--primary);
+/* Sau intro: giữ logo và tên, phần còn lại của thanh hiện khi tải xong */
+html.intro-landed .topbar.is-loading .topbar-inner {
+  opacity: 1;
+  transform: none;
+  transition: none;
 }
 
-.warmup-question {
-  margin: 0;
-  font-size: 0.98rem;
-  font-weight: 600;
-  line-height: 1.45;
+html.intro-landed .topbar.is-loading .topbar-skeleton-strip {
+  opacity: 0;
 }
 
-.warmup-choices {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 8px;
+html.intro-landed .topbar-inner > :not(.brand) {
+  transition: opacity 500ms ease;
 }
 
-.warmup-choice-btn {
-  font: inherit;
-  font-size: 0.92rem;
-  font-weight: 600;
-  padding: 10px 6px;
-  border-radius: var(--radius);
-  border: 1px solid var(--border);
-  background: var(--surface);
-  color: var(--text);
-  cursor: pointer;
-  transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
-}
-
-/* Chỉ khi có chuột: trên cảm ứng hover bị giữ lại đúng vị trí vừa chạm ở câu sau */
-@media (hover: hover) {
-  .warmup-choice-btn:hover:not(:disabled) {
-    border-color: var(--primary);
-    background: var(--primary-soft);
-  }
-}
-
-.warmup-choice-btn:active:not(:disabled) {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-}
-
-.warmup-choice-btn:disabled {
-  cursor: default;
-}
-
-.warmup-choice-btn:disabled.is-wrong {
-  opacity: 0.72;
-  cursor: not-allowed;
-}
-
-.warmup-choice-btn.is-correct {
-  background: var(--ok-bg);
-  border-color: var(--ok-text);
-  color: var(--ok-text);
-}
-
-.warmup-choice-btn.is-wrong {
-  background: var(--err-bg);
-  border-color: var(--err-text);
-  color: var(--err-text);
-}
-
-.warmup-feedback {
-  margin: 0;
-  min-height: 1.3em;
-  font-size: 0.85rem;
-  font-weight: 600;
-}
-
-.warmup-feedback.is-correct {
-  color: var(--ok-text);
-}
-
-.warmup-feedback.is-wrong {
-  color: var(--err-text);
-}
-
-@keyframes warmup-fade-in {
-  to { opacity: 1; }
-}
-
-@keyframes warmup-pulse {
-  0%, 100% { transform: scale(1); opacity: 1; }
-  50% { transform: scale(1.08); opacity: 0.8; }
-}
-
-@keyframes warmup-swap {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+html.intro-landed .topbar.is-loading .topbar-inner > :not(.brand) {
+  opacity: 0;
+  transition: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .warmup-overlay {
-    animation: none;
-    opacity: 1;
-  }
-  .warmup-overlay.is-leaving {
-    transition: none;
-  }
-  .warmup-logo,
-  .warmup-tip-text,
-  .warmup-ready-banner,
-  .warmup-game-panel {
-    animation: none;
-  }
+  .warmup-overlay,
+  .warmup-stage,
   .warmup-progress-bar,
-  .warmup-step,
-  .warmup-step-dot,
-  .warmup-btn,
-  .warmup-choice-btn {
+  html.intro-landed .topbar-inner > :not(.brand) {
     transition: none;
+  }
+
+  .warmup-overlay * {
+    animation: none !important;
+  }
+
+  .is-leaving .warmup-stage {
+    transform: none;
   }
 }

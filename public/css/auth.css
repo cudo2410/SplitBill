@@ -75,7 +75,7 @@
   letter-spacing: -0.025em;
   line-height: 1.2;
   color: var(--text);
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .auth-heading p {
@@ -83,7 +83,7 @@
   color: var(--text-secondary);
   font-size: 0.85rem;
   line-height: 1.45;
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .auth-google-btn {
@@ -101,7 +101,7 @@
   color: var(--muted);
   font-size: 0.76rem;
   font-weight: 500;
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .auth-divider::before,
@@ -156,8 +156,8 @@
   transition:
     background-color 0.15s ease,
     border-color 0.15s ease,
-    opacity 0.22s ease,
-    transform 0.22s ease;
+    opacity 0.25s ease,
+    transform 0.25s ease;
 }
 
 /* Smooth Login <-> Register field morph animation */
@@ -220,7 +220,7 @@ body[data-auth-mode="login"] .auth-password-hint {
 }
 
 .auth-switch-row {
-  transition: opacity 0.22s ease, transform 0.22s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 
 .auth-home-link {
@@ -294,7 +294,7 @@ body[data-auth-mode="login"] .auth-password-hint {
   gap: 8px;
   align-self: flex-start;
   padding: 5px 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   background: rgba(254, 254, 254, 0.14);
   border: 1px solid rgba(254, 254, 254, 0.22);
   font-size: 0.76rem;
@@ -305,7 +305,7 @@ body[data-auth-mode="login"] .auth-password-hint {
 .showcase-copy {
   margin: 16px 0;
   max-width: 440px;
-  transition: opacity 0.22s ease;
+  transition: opacity 0.25s ease;
 }
 
 .showcase-copy h2 {
@@ -331,7 +331,7 @@ body[data-auth-mode="login"] .auth-password-hint {
   padding: 16px 18px;
   box-shadow: 0 24px 60px rgba(0, 0, 0, 0.28);
   border: 1px solid rgba(255, 255, 255, 0.5);
-  transition: opacity 0.22s ease;
+  transition: opacity 0.25s ease;
 }
 
 [data-theme="dark"] .showcase-preview {
@@ -363,7 +363,8 @@ body[data-auth-mode="login"] .auth-password-hint {
   border-radius: 6px;
   background: #E3F5FF;
   color: #105EF5;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.08em;

@@ -157,6 +157,15 @@ body {
   transition: background-color 0.2s ease, color 0.2s ease;
 }
 
+/* Trình duyệt không cho ô nhập và nút tự kế thừa font */
+button,
+input,
+select,
+textarea,
+optgroup {
+  font-family: inherit;
+}
+
 a {
   color: inherit;
   text-decoration: none;
@@ -192,8 +201,8 @@ body:has(> .topbar) {
   opacity: 1;
   transform: translateY(0);
   transition:
-    opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (min-width: 960px) {
@@ -367,7 +376,7 @@ body:has(> .topbar) {
 .avatar {
   width: 32px;
   height: 32px;
-  border-radius: 999px;
+  border-radius: 50%;
   object-fit: cover;
   border: 1px solid var(--border);
   background: var(--surface-subtle);
@@ -377,7 +386,7 @@ body:has(> .topbar) {
 .avatar-fallback {
   width: 32px;
   height: 32px;
-  border-radius: 999px;
+  border-radius: 50%;
   display: grid;
   place-items: center;
   background: var(--surface-subtle);
@@ -808,7 +817,8 @@ code {
   color: var(--text);
   padding: 5px 9px;
   border-radius: 6px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.8rem;
   word-break: break-all;
 }
@@ -842,7 +852,7 @@ code {
   display: inline-flex;
   align-items: center;
   padding: 2px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   border: 1px solid transparent;
   font-size: 0.74rem;
   font-weight: 600;
@@ -880,7 +890,7 @@ code {
   background: var(--primary);
   color: var(--primary-fg);
   padding: 10px 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 0.86rem;
   font-weight: 550;
   opacity: 0;
@@ -932,7 +942,8 @@ code {
 .code-input {
   text-transform: uppercase;
   letter-spacing: 0.14em;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-weight: 600;
   font-size: 1rem;
 }
@@ -1046,7 +1057,7 @@ code {
   min-width: 20px;
   height: 20px;
   padding: 0 6px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
   font-size: 0.72rem;
   font-weight: 600;
   background: var(--surface-subtle);
@@ -1104,10 +1115,6 @@ code {
   transition: border-color 0.15s ease, background-color 0.2s ease;
 }
 
-.trip-card:hover {
-  border-color: var(--border-strong);
-}
-
 @media (min-width: 640px) {
   .trip-card {
     flex-direction: row;
@@ -1150,7 +1157,8 @@ code {
   border: 1px solid var(--border);
   background: var(--surface-subtle);
   color: var(--text);
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.78rem;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -1221,31 +1229,48 @@ dialog.app-dialog {
   overflow: auto;
 }
 
+dialog.app-dialog {
+  opacity: 0;
+  transform: scale(0.97) translateY(6px);
+  transition:
+    opacity 500ms,
+    transform 500ms cubic-bezier(0.22, 1, 0.36, 1),
+    overlay 500ms allow-discrete,
+    display 500ms allow-discrete;
+}
+
 dialog.app-dialog[open] {
-  animation: dialog-pop-in 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  opacity: 1;
+  transform: none;
+}
+
+dialog.app-dialog::backdrop {
+  opacity: 0;
+  transition:
+    opacity 500ms,
+    overlay 500ms allow-discrete,
+    display 500ms allow-discrete;
 }
 
 dialog.app-dialog[open]::backdrop {
-  animation: dialog-backdrop-in 0.2s ease both;
+  opacity: 1;
 }
 
-@keyframes dialog-pop-in {
-  from {
+@starting-style {
+  dialog.app-dialog[open] {
     opacity: 0;
     transform: scale(0.97) translateY(6px);
   }
-  to {
-    opacity: 1;
-    transform: scale(1) translateY(0);
+
+  dialog.app-dialog[open]::backdrop {
+    opacity: 0;
   }
 }
 
-@keyframes dialog-backdrop-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
+@media (prefers-reduced-motion: reduce) {
+  dialog.app-dialog,
+  dialog.app-dialog::backdrop {
+    transition: none;
   }
 }
 
@@ -1261,7 +1286,7 @@ dialog.app-dialog[open]::backdrop {
 }
 
 .reveal-fade-in {
-  animation: content-reveal 0.95s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: content-reveal 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 dialog.app-dialog.wide {
@@ -1393,8 +1418,35 @@ dialog.app-dialog::backdrop {
 .copy-field .form-control {
   flex: 1;
   min-width: 0;
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-family: inherit;
+  font-variant-numeric: tabular-nums;
   font-size: 0.84rem;
+}
+
+/* Nút sao chép chỉ còn biểu tượng, chữ vẫn giữ cho trình đọc màn hình */
+.copy-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  height: 42px;
+  padding: 0;
+  font-size: 0;
+}
+
+.copy-btn::before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='9' y='9' width='11' height='11' rx='2'/%3E%3Cpath d='M5 15H4V5a1 1 0 0 1 1-1h10v1'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+}
+
+/* Cạnh ô nhập thì có khung như ô, trong popup VietQR thì không viền */
+.copy-field .copy-btn {
+  border-color: var(--border-strong);
 }
 
 .share-code-big {
@@ -1864,11 +1916,11 @@ dialog.app-dialog::backdrop {
 }
 
 .skeleton-circle {
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .skeleton-pill {
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .skeleton-line {
@@ -1920,13 +1972,13 @@ dialog.app-dialog::backdrop {
   padding: 0 24px;
   opacity: 0;
   pointer-events: none;
-  transition: opacity 0.95s cubic-bezier(0.22, 1, 0.36, 1);
+  transition: opacity 0.5s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .topbar-skeleton-bar {
   width: 100%;
   height: 34px;
-  border-radius: 999px;
+  border-radius: var(--radius-sm);
 }
 
 .topbar.is-loading .topbar-inner {
@@ -2055,4 +2107,186 @@ select {
   .select-menu {
     animation: none;
   }
+}
+
+/* ===== Nút đang chờ máy chủ ===== */
+.is-busy::before {
+  content: "";
+  display: inline-block;
+  flex-shrink: 0;
+  width: 11px;
+  height: 11px;
+  margin-right: 6px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  vertical-align: -1px;
+  animation: busy-spin 700ms linear infinite;
+}
+
+@keyframes busy-spin {
+  to {
+    rotate: 1turn;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-busy::before {
+    animation: none;
+  }
+}
+
+/* ===== Nút chỉ có biểu tượng: góc vuông ===== */
+html body
+  :is(
+    .icon-btn:not(.trips-date-btn),
+    .password-toggle,
+    .row-del-btn,
+    .drp-nav,
+    .payer-receipt-btn,
+    #viewer-zoom-out,
+    #viewer-zoom-in,
+    .receipt-mini-widget button
+  ) {
+  border-radius: 0;
+}
+
+/* Nút biểu tượng không viền, không nền (trừ nút lịch: có khung như ô tìm kiếm bên cạnh) */
+html body
+  :is(
+    .icon-btn:not(.trips-date-btn),
+    .password-toggle,
+    .row-del-btn,
+    .drp-nav,
+    #viewer-zoom-out,
+    #viewer-zoom-in
+  ) {
+  border-color: transparent;
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* ===== Chuyển giữa các trang ===== */
+@view-transition {
+  navigation: auto;
+  types: page;
+}
+
+/* Đặt riêng theo loại "page" để không dính hiệu ứng lan tròn của đổi sáng/tối */
+html:active-view-transition-type(page)::view-transition-old(root) {
+  animation: page-out 200ms ease both;
+}
+
+html:active-view-transition-type(page)::view-transition-new(root) {
+  mask-image: none;
+  -webkit-mask-image: none;
+  animation: page-in 440ms cubic-bezier(0.22, 1, 0.36, 1) 60ms both;
+}
+
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:active-view-transition-type(page)::view-transition-old(root),
+  html:active-view-transition-type(page)::view-transition-new(root) {
+    animation: none;
+  }
+}
+
+/* Đóng menu chọn và lịch cũng mờ dần */
+.select-menu.is-closing {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 140ms ease;
+}
+
+/* ===== Khối hiện dần, mờ dần ===== */
+/* Chỉ mờ vào: các khung thay chỗ cho nhau, để không chồng lên nhau lúc đổi */
+:where(
+  #receipt-dropzone, #receipt-scanning-state, #receipt-scan-error, #receipt-review-grid,
+  #receipt-results-pane, #qr-transfer-plate, #qr-transfer-missing, #qr-owner-row, #qr-plate,
+  #qr-empty, #error-card, #retry-save-btn, #trips-empty, #trips-guest-card,
+  #claim-identity-bar, #detail-claim-box, #join-error, #auth-error-banner,
+  #scan-mismatch-banner, #readonly-notice, #receipt-mini-widget
+):not(.hidden) {
+  animation: fx-in 0.5s ease;
+}
+
+/* Mờ ra rồi mới biến mất: các khối đứng riêng */
+:where(
+  #claim-identity-bar, #detail-claim-box, #join-error, #auth-error-banner,
+  #scan-mismatch-banner, #readonly-notice, #receipt-mini-widget, #consumer-popover
+).hidden {
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity 0.5s ease,
+    display 0.5s allow-discrete;
+}
+
+/* Bảng chọn người dùng được đặt vị trí bằng script nên chỉ đổi độ mờ */
+#consumer-popover:not(.hidden) {
+  animation: fx-fade 0.5s ease;
+}
+
+/* Dòng vừa thêm và dòng đang xóa */
+.is-new {
+  animation: fx-in 0.5s ease;
+}
+
+.is-leaving {
+  pointer-events: none;
+  animation: fx-out 0.5s ease forwards !important;
+}
+
+@keyframes fx-out {
+  to {
+    opacity: 0;
+    translate: 0 -6px;
+  }
+}
+
+@keyframes fx-in {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+}
+
+@keyframes fx-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .is-new,
+  :where(
+    #receipt-dropzone, #receipt-scanning-state, #receipt-scan-error, #receipt-review-grid,
+    #receipt-results-pane, #qr-transfer-plate, #qr-transfer-missing, #qr-owner-row, #qr-plate,
+    #qr-empty, #error-card, #retry-save-btn, #trips-empty, #trips-guest-card,
+    #claim-identity-bar, #detail-claim-box, #join-error, #auth-error-banner,
+    #scan-mismatch-banner, #readonly-notice, #receipt-mini-widget, #consumer-popover
+  ) {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ===== Popup chuyển khoản: nhấp đúp vào số để sao chép ===== */
+.qr-copy-value {
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-user-select: none;
+  user-select: none;
 }
