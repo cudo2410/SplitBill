@@ -368,7 +368,17 @@ function renderRecentViewed() {
     spent.textContent = formatVnd(item.total_spent || 0);
     const detail = document.createElement('span');
     const timeText = formatDateTime(item.viewed_at);
-    detail.textContent = `${item.member_count || 0} người${timeText ? ` - ${timeText}` : ''}`;
+    detail.textContent = `${item.member_count || 0} người`;
+    if (timeText) {
+      // Tách riêng để mobile đưa giờ và ngày xuống chung một dòng
+      const sep = document.createElement('span');
+      sep.className = 'recent-chip-sep';
+      sep.textContent = ' - ';
+      const time = document.createElement('span');
+      time.className = 'recent-chip-time';
+      time.textContent = timeText;
+      detail.append(sep, time);
+    }
     meta.appendChild(spent);
     meta.appendChild(detail);
 
@@ -464,6 +474,40 @@ function createStatBox(labelText, valueText, isMoney = false) {
   return box;
 }
 
+// Cùng điều kiện với mobile.css
+const PHONE_QUERY = '(max-width: 719px) and (pointer: coarse)';
+
+// Bản tóm tắt gọn thay cho 4 ô số liệu, CSS chỉ hiện trên mobile
+function buildTripCompact(trip, summary) {
+  const wrap = document.createElement('div');
+  wrap.className = 'trip-compact';
+
+  const total = document.createElement('span');
+  total.className = 'trip-compact-total';
+  total.textContent = formatVnd(summary.totalSpent || 0);
+
+  const members = summary.memberCount || 0;
+  const meta = document.createElement('span');
+  meta.className = 'trip-compact-meta';
+  meta.textContent = `${members} người - ${summary.itemCount || 0} món - ${trip.isOwner ? 'chủ phòng' : 'tham gia'}`;
+
+  const status = document.createElement('span');
+  const settled = summary.settledCount || 0;
+  if (!summary.itemCount) {
+    status.className = 'trip-compact-status';
+    status.textContent = 'Chưa có món';
+  } else if (settled >= members) {
+    status.className = 'trip-compact-status is-done';
+    status.textContent = '✓ Đủ';
+  } else {
+    status.className = 'trip-compact-status is-due';
+    status.textContent = `${settled}/${members} đã trả`;
+  }
+
+  wrap.append(total, meta, status);
+  return wrap;
+}
+
 function createTripSummaryCard(trip) {
   const card = document.createElement('article');
   card.className = 'trip-summary-card';
@@ -502,7 +546,7 @@ function createTripSummaryCard(trip) {
   const permBadge = document.createElement('span');
   const isEdit = trip.share_permission === 'edit';
   permBadge.className = `badge ${isEdit ? 'info' : 'neutral'}`;
-  permBadge.textContent = isEdit ? 'Link: Chỉnh sửa' : 'Link: Chỉ xem';
+  permBadge.textContent = isEdit ? 'Chỉnh sửa' : 'Chỉ xem';
   badgesRow.appendChild(permBadge);
 
   head.appendChild(titleRow);
@@ -530,14 +574,19 @@ function createTripSummaryCard(trip) {
   card.tabIndex = 0;
   card.setAttribute('role', 'link');
   card.setAttribute('aria-label', `Mở cuộc vui ${trip.title || trip.trip_code}`);
+  // Mobile: chủ phòng chạm thẻ thì mở hộp thoại chia sẻ (có nút Sửa và Xóa)
+  const openCard = () => {
+    if (trip.isOwner && window.matchMedia(PHONE_QUERY).matches) openShareModal(trip);
+    else window.location.href = tripUrl;
+  };
   card.addEventListener('click', (event) => {
     if (event.target.closest('button, a')) return;
-    window.location.href = tripUrl;
+    openCard();
   });
   card.addEventListener('keydown', (event) => {
     if (event.key === 'Enter' && event.target === card) {
       event.preventDefault();
-      window.location.href = tripUrl;
+      openCard();
     }
   });
 
@@ -561,12 +610,14 @@ function createTripSummaryCard(trip) {
       openDeleteModal(trip);
     });
     actions.appendChild(delBtn);
+
   }
 
   foot.appendChild(timeEl);
   foot.appendChild(actions);
 
   card.appendChild(head);
+  card.appendChild(buildTripCompact(trip, summary));
   card.appendChild(statsStrip);
   card.appendChild(foot);
   return card;
@@ -928,6 +979,18 @@ copyShareLinkBtn.addEventListener('click', async () => {
 });
 
 // ===== Delete Trip Modal =====
+document.getElementById('share-delete-btn')?.addEventListener('click', () => {
+  const trip = activeShareTrip;
+  if (!trip) return;
+  closeModal(shareDialog);
+  openDeleteModal(trip);
+});
+
+document.getElementById('share-edit-btn')?.addEventListener('click', () => {
+  if (!activeShareTrip) return;
+  window.location.href = `/trip.html?code=${encodeURIComponent(activeShareTrip.trip_code)}`;
+});
+
 function openDeleteModal(trip) {
   pendingDeleteTrip = trip;
   deleteTripName.textContent = `"${trip.title}" (${trip.trip_code})`;

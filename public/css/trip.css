@@ -2052,3 +2052,16 @@ body.is-resizing {
   max-width: 240px;
   height: 16px;
 }
+
+/* Chip chọn người dùng chỉ dùng trong bảng sửa món trên mobile */
+.consumer-chips {
+  display: none;
+}
+
+/* Màn hình thấp (điện thoại xoay ngang): dòng tổng cuộn theo bảng, không đè lên dữ liệu */
+@media (max-height: 560px) {
+  .settlement-table tfoot tr th,
+  .settlement-table tfoot tr td {
+    position: static;
+  }
+}

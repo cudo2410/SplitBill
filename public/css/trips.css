@@ -34,6 +34,8 @@
   gap: 12px;
   overflow-x: auto;
   padding: 4px 2px 10px;
+  /* Phần đệm cho thanh cuộn không được cộng thêm vào lề của khung ngoài */
+  margin: 0 -2px -10px;
   scroll-snap-type: x proximity;
   scrollbar-width: thin;
   scrollbar-color: rgba(151, 154, 159, 0.28) transparent;
@@ -825,4 +827,11 @@
   .trips-date-popover {
     animation: none !important;
   }
+}
+
+/* Phần tử của thẻ gọn, chỉ mobile.css mới cho hiện */
+.trip-compact,
+.share-delete-btn,
+.share-edit-btn {
+  display: none;
 }
