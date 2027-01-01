@@ -10,6 +10,7 @@ import {
   toNumber,
 } from './calculator.js';
 import { compressReceiptImage } from './image-compress.js';
+import { ensureServerReady } from './warmup.js';
 
 const AUTO_SAVE_DELAY_MS = 1200;
 const SPLIT_STORAGE_KEY = 'splitbill_trip_split_pct';
@@ -3647,6 +3648,7 @@ function openSavedReceiptViewer(payerRow) {
 
 // ===== Init =====
 async function init() {
+  await ensureServerReady();
   populateBankSelect(memberBankBin);
 
   const params = new URLSearchParams(window.location.search);

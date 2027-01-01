@@ -5,6 +5,7 @@ import { enhanceDialog, openModal, closeModal } from './dialog.js';
 import { renderUserMenu } from './user-menu.js';
 import { formatVnd } from './calculator.js';
 import { createDateRangePicker } from './date-range-picker.js';
+import { ensureServerReady } from './warmup.js';
 
 const VALID_TABS = ['home', 'trips', 'friends', 'debts'];
 const TAB_TITLES = {
@@ -1169,6 +1170,8 @@ function finishInitialHydration() {
 async function loadAuthState() {
   const isInitial = !initialHydrationDone;
   let failure = null;
+
+  if (isInitial) await ensureServerReady();
 
   try {
     const data = await apiGet('/api/auth/me');
