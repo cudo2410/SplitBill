@@ -316,7 +316,15 @@
   transition: background 0.2s ease, border-color 0.2s ease, color 0.2s ease;
 }
 
-.warmup-choice-btn:hover:not(:disabled) {
+/* Chỉ khi có chuột: trên cảm ứng hover bị giữ lại đúng vị trí vừa chạm ở câu sau */
+@media (hover: hover) {
+  .warmup-choice-btn:hover:not(:disabled) {
+    border-color: var(--primary);
+    background: var(--primary-soft);
+  }
+}
+
+.warmup-choice-btn:active:not(:disabled) {
   border-color: var(--primary);
   background: var(--primary-soft);
 }

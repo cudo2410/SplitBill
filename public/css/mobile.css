@@ -1,0 +1,130 @@
+/*
+ * Giao diện mobile. Chỉ nạp qua <link media="(max-width: 719px) and (pointer: coarse)">
+ * nên không ảnh hưởng laptop / desktop
+ */
+
+:root {
+  --tap: 44px;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+a,
+button,
+input,
+select,
+textarea,
+label,
+[role="button"] {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* ===== Safe area ===== */
+body:has(> .topbar) {
+  padding-top: calc(60px + env(safe-area-inset-top));
+}
+
+.topbar {
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) 0
+    env(safe-area-inset-left);
+}
+
+.container {
+  padding-bottom: calc(48px + env(safe-area-inset-bottom));
+}
+
+.toast {
+  bottom: calc(20px + env(safe-area-inset-bottom));
+}
+
+/* ===== Chữ ô nhập từ 16px để iOS không tự phóng to ===== */
+/* Tiền tố html body để thắng các class đặt cỡ chữ như .cell-input */
+html body
+  :is(
+    input:not([type="checkbox"], [type="radio"], [type="file"], .code-input, .share-code-big),
+    select,
+    textarea
+  ) {
+  font-size: 16px;
+}
+
+/* Chữ 16px cần cột đơn giá rộng hơn để không cắt số */
+.expense-table .col-price .cell-input {
+  min-width: 112px;
+}
+
+/* ===== Vùng chạm ===== */
+.btn,
+.form-control,
+.cell-input,
+.consumer-trigger-btn,
+.payer-select,
+.quick-btn,
+.popover-member-item,
+.hero-solid-btn,
+.hero-ghost-btn,
+.user-trigger,
+.dropdown-item,
+.brand,
+.member-name-btn,
+.settle-toggle {
+  min-height: var(--tap);
+}
+
+.icon-btn,
+.row-del-btn,
+.password-toggle {
+  min-width: var(--tap);
+  min-height: var(--tap);
+}
+
+.popover-member-item input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+}
+
+/* ===== Trang chủ ===== */
+.home-hero-heading h1 {
+  font-size: clamp(1.1rem, 5.7vw, 2rem);
+  text-wrap: balance;
+}
+
+.home-highlights {
+  grid-template-columns: 1fr;
+  align-self: stretch;
+}
+
+.home-highlight-item {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+.home-cta-row {
+  align-self: stretch;
+  gap: 8px;
+}
+
+#hero-auth-cta {
+  flex-wrap: nowrap;
+}
+
+#hero-guest-cta > span {
+  flex-basis: 100%;
+}
+
+.home-cta-row .hero-solid-btn,
+.home-cta-row .hero-ghost-btn {
+  flex: 1 1 auto;
+  padding: 0 8px;
+  font-size: clamp(0.72rem, 3.5vw, 0.85rem);
+  white-space: nowrap;
+}
+
+/* Xếp dọc thì flex-basis 380px thành chiều cao, để lại khoảng trống */
+.home-sample-board {
+  flex: none;
+}
