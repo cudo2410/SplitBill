@@ -145,6 +145,7 @@ const breakdownTotalVal = document.getElementById('breakdown-total-val');
 const detailEditBankBtn = document.getElementById('detail-edit-bank-btn');
 const detailDeleteMemberBtn = document.getElementById('detail-delete-member-btn');
 const detailBankInfo = document.getElementById('detail-bank-info');
+const detailFriendBox = document.getElementById('detail-friend-box');
 
 const vietQrDialog = enhanceDialog(document.getElementById('vietqr-dialog'));
 const qrTransferRoute = document.getElementById('qr-transfer-route');
@@ -2413,6 +2414,7 @@ function renderAll() {
   renderTransfers();
   renderTripFriendsPicker();
   if (canEdit && currentAccount) loadTripSuggestedFriends();
+  if (currentAccount) loadSavedFriends();
 
   loadingCard.classList.add('hidden');
   errorCard.classList.add('hidden');
@@ -2814,6 +2816,131 @@ function appendBankDetailRow(labelText, valueText) {
 let tripSuggestedFriends = [];
 let tripFriendsLoaded = false;
 let tripFriendsLoading = false;
+let savedFriendsList = [];
+let savedFriendsLoaded = false;
+let savedFriendsLoading = false;
+
+async function loadSavedFriends({ force = false } = {}) {
+  if (!currentAccount || savedFriendsLoading || (savedFriendsLoaded && !force)) return;
+  savedFriendsLoading = true;
+  try {
+    const data = await apiGet('/api/friends');
+    savedFriendsList = Array.isArray(data?.friends) ? data.friends : [];
+    savedFriendsLoaded = true;
+    if (breakdownDialog?.open && activeDetailMember) {
+      renderDetailFriendBox(activeDetailMember);
+    }
+  } catch {
+    // Không chặn popup chi tiết thành viên nếu tải danh bạ lỗi tạm thời
+  } finally {
+    savedFriendsLoading = false;
+  }
+}
+
+function isMemberInSavedFriends(memberSummary) {
+  if (!memberSummary || !Array.isArray(savedFriendsList) || savedFriendsList.length === 0) {
+    return false;
+  }
+  const linkedId = String(memberSummary.linked_account_id || '').trim();
+  const memberName = String(memberSummary.name || '').trim().toLowerCase();
+  const memberBin = String(memberSummary.bank_bin || '').trim();
+  const memberAcc = String(memberSummary.bank_account || '').replace(/\s+/g, '').trim();
+
+  if (linkedId) {
+    return savedFriendsList.some(
+      (f) => f && f.type === 'linked' && String(f.account_id || '').trim() === linkedId,
+    );
+  }
+  return savedFriendsList.some((f) => {
+    if (!f) return false;
+    const fBin = String(f.bank_bin || '').trim();
+    const fAcc = String(f.bank_account || '').replace(/\s+/g, '').trim();
+    if (memberBin && memberAcc && fBin && fAcc && memberBin === fBin && memberAcc === fAcc) {
+      return true;
+    }
+    const fName = String(f.display_name || f.name || '').trim().toLowerCase();
+    return f.type === 'manual' && Boolean(memberName && fName === memberName);
+  });
+}
+
+function renderDetailFriendBox(memberSummary) {
+  if (!detailFriendBox) return;
+  detailFriendBox.replaceChildren();
+  const memberLinkedId = String(memberSummary?.linked_account_id || '').trim();
+  const isSelf = Boolean(
+    currentAccount &&
+      ((memberLinkedId && memberLinkedId === currentAccount.account_id) ||
+        (memberSummary?.is_owner && currentTrip?.access?.isOwner)),
+  );
+  if (!currentAccount || isSelf) {
+    detailFriendBox.classList.add('hidden');
+    return;
+  }
+
+  detailFriendBox.classList.remove('hidden');
+  if (!savedFriendsLoaded) {
+    const loadingText = document.createElement('span');
+    loadingText.className = 'detail-claim-text';
+    loadingText.textContent = 'Đang kiểm tra Hội chí cốt...';
+    detailFriendBox.appendChild(loadingText);
+    loadSavedFriends();
+    return;
+  }
+
+  if (isMemberInSavedFriends(memberSummary)) {
+    const hint = document.createElement('span');
+    hint.className = 'detail-claim-text';
+    hint.textContent = 'Đã có trong Hội chí cốt';
+    const openLink = document.createElement('a');
+    openLink.className = 'btn btn-sm';
+    openLink.href = '/?tab=friends';
+    openLink.textContent = 'Mở Hội chí cốt';
+    detailFriendBox.append(hint, openLink);
+    return;
+  }
+
+  const hint = document.createElement('span');
+  hint.className = 'detail-claim-text';
+  hint.textContent = 'Lưu để chọn nhanh ở các cuộc vui sau';
+  const saveBtn = document.createElement('button');
+  saveBtn.type = 'button';
+  saveBtn.className = 'btn btn-outline btn-sm';
+  saveBtn.textContent = '+ Lưu chí cốt';
+  saveBtn.addEventListener('click', async () => {
+    const payload = memberLinkedId
+      ? { account_id: memberLinkedId }
+      : {
+          name: String(memberSummary.name || '').trim(),
+          bank_bin: String(memberSummary.bank_bin || '').trim(),
+          bank_account: String(memberSummary.bank_account || '').replace(/\s+/g, '').trim(),
+          bank_owner: String(memberSummary.bank_owner || '')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .toUpperCase(),
+        };
+    const done = startBusy(saveBtn, 'Đang lưu');
+    try {
+      const res = await apiPost('/api/friends', payload);
+      savedFriendsList = Array.isArray(res?.friends) ? res.friends : savedFriendsList;
+      savedFriendsLoaded = true;
+      tripFriendsLoaded = false;
+      if (canUserEdit()) loadTripSuggestedFriends();
+      if (activeDetailMember) renderDetailFriendBox(activeDetailMember);
+      showToast(`Đã lưu "${memberSummary.name}" vào Hội chí cốt`);
+    } catch (err) {
+      if (err?.status === 409) {
+        await loadSavedFriends({ force: true });
+        if (activeDetailMember) renderDetailFriendBox(activeDetailMember);
+        showToast('Thành viên này đã có trong Hội chí cốt');
+      } else {
+        showToast(err.message || 'Không thể lưu vào Hội chí cốt', 'error');
+      }
+    } finally {
+      done();
+    }
+  });
+  detailFriendBox.append(hint, saveBtn);
+}
 
 function buildFriendChipAvatar(name, avatarUrl) {
   const wrap = document.createElement('span');
@@ -2846,9 +2973,19 @@ function renderTripFriendsPicker() {
       .map((m) => String(m?.linked_account_id || '').trim())
       .filter(Boolean),
   );
-  const available = tripSuggestedFriends.filter(
-    (f) => f && f.account_id && !linkedIds.has(f.account_id),
+  const existingNames = new Set(
+    getMembers()
+      .map((m) => String(m?.name || '').trim().toLowerCase())
+      .filter(Boolean),
   );
+  const available = tripSuggestedFriends.filter((f) => {
+    if (!f) return false;
+    if (f.account_id && f.type !== 'manual') {
+      return !linkedIds.has(f.account_id);
+    }
+    const nameKey = String(f.display_name || f.name || '').trim().toLowerCase();
+    return Boolean(nameKey) && !existingNames.has(nameKey);
+  });
   if (available.length === 0) {
     tripFriendsPicker.classList.add('hidden');
     return;
@@ -2856,6 +2993,7 @@ function renderTripFriendsPicker() {
   tripFriendsPicker.classList.remove('hidden');
   available.forEach((friend) => {
     const displayName = friend.display_name || friend.name || 'Thành viên';
+    const isLinked = Boolean(friend.account_id) && friend.type !== 'manual';
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'friend-chip';
@@ -2869,8 +3007,8 @@ function renderTripFriendsPicker() {
       const newMember = {
         id: makeId('m'),
         name: displayName,
-        linked_account_id: friend.account_id,
-        avatar_url: friend.avatar_url || '',
+        linked_account_id: isLinked ? friend.account_id : '',
+        avatar_url: isLinked ? friend.avatar_url || '' : '',
         bank_bin: friend.bank_bin || '',
         bank_account: friend.bank_account || '',
         bank_owner: friend.bank_owner || '',
@@ -3055,6 +3193,7 @@ function openBreakdownModal(memberSummary) {
     detailClaimBox.classList.add('hidden');
   }
 
+  renderDetailFriendBox(memberSummary);
   openModal(breakdownDialog);
 }
 

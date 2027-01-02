@@ -6,6 +6,7 @@ import { attachAccount } from './middleware/auth.js';
 import authRouter from './routes/auth.js';
 import tripsRouter from './routes/trips.js';
 import receiptsRouter from './routes/receipts.js';
+import friendsRouter from './routes/friends.js';
 import { getServiceAccountEmail } from './services/googleAuth.js';
 import { checkSheetsHealth } from './services/sheets.js';
 import { checkDriveHealth } from './services/drive.js';
@@ -46,6 +47,7 @@ app.use('/api', attachAccount);
 app.use('/api/auth', authRouter);
 app.use('/api/trips', tripsRouter);
 app.use('/api/receipts', receiptsRouter);
+app.use('/api/friends', friendsRouter);
 
 app.get('/api/health', async (_req, res) => {
   const [sheets, drive] = await Promise.all([

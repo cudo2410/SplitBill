@@ -375,7 +375,10 @@ export async function listAllAccountsMap() {
   return map;
 }
 
-export async function upsertAccountFriend(ownerAccountId, { account_id, name = '' } = {}) {
+export async function upsertAccountFriend(
+  ownerAccountId,
+  { account_id, name = '', member_name = '', bank_bin = '', bank_account = '' } = {}
+) {
   const ownerId = String(ownerAccountId || '').trim();
   const friendId = String(account_id || '').trim();
   if (!ownerId || !friendId || ownerId === friendId) return null;
@@ -384,30 +387,96 @@ export async function upsertAccountFriend(ownerAccountId, { account_id, name = '
   if (!owner) return null;
 
   const cleanName = String(name || '').trim();
-  const existingFriends = Array.isArray(owner.friends) ? owner.friends : [];
-  let found = false;
-  const nextFriends = existingFriends
-    .filter((f) => f && String(f.account_id || '').trim())
-    .map((f) => {
-      const fId = String(f.account_id || '').trim();
-      if (fId !== friendId) return f;
-      found = true;
-      return {
-        ...f,
-        account_id: friendId,
-        name: cleanName || String(f.name || '').trim(),
-      };
-    });
+  const cleanMemberName = String(member_name || '').trim();
+  const incomingBankBin = String(bank_bin || '').trim();
+  const incomingBankAcc = String(bank_account || '').replace(/\s+/g, '').trim();
+  const matchNames = new Set(
+    [cleanMemberName, cleanName].map((s) => s.toLowerCase()).filter(Boolean)
+  );
 
-  if (!found) {
+  const validFriends = (Array.isArray(owner.friends) ? owner.friends : []).filter(
+    (f) =>
+      f &&
+      typeof f === 'object' &&
+      (String(f.account_id || '').trim() || String(f.name || '').trim())
+  );
+
+  // Bước 1: đã có bản ghi linked cùng account_id thì cập nhật tên, giữ nguyên id/ghi chú
+  let matchedIdx = validFriends.findIndex(
+    (f) => f.type !== 'manual' && String(f.account_id || '').trim() === friendId
+  );
+  if (matchedIdx >= 0) {
+    const existing = validFriends[matchedIdx];
+    const nextFriends = [...validFriends];
+    nextFriends[matchedIdx] = {
+      ...existing,
+      type: 'linked',
+      account_id: friendId,
+      name: cleanName || String(existing.name || '').trim(),
+    };
+    const updated = { ...owner, friends: nextFriends };
+    await updateRow(ACCOUNTS_TAB, owner._rowIndex, ACCOUNTS_HEADERS, toSheetRecord(updated));
+    return updated;
+  }
+
+  // Bước 2: chưa có linked -> tìm bạn thủ công trùng STK ngân hàng hoặc trùng tên để tự nâng cấp (giữ nguyên id cho nhóm mẫu)
+  if (incomingBankBin && incomingBankAcc) {
+    matchedIdx = validFriends.findIndex((f) => {
+      const isManual = !String(f.account_id || '').trim() || f.type === 'manual';
+      if (!isManual) return false;
+      const fBin = String(f.bank_bin || '').trim();
+      const fAcc = String(f.bank_account || '').replace(/\s+/g, '').trim();
+      return Boolean(fBin && fAcc && fBin === incomingBankBin && fAcc === incomingBankAcc);
+    });
+  }
+  if (matchedIdx < 0 && matchNames.size > 0) {
+    matchedIdx = validFriends.findIndex((f) => {
+      const isManual = !String(f.account_id || '').trim() || f.type === 'manual';
+      if (!isManual) return false;
+      const fName = String(f.name || f.display_name || '').trim().toLowerCase();
+      return Boolean(fName && matchNames.has(fName));
+    });
+  }
+
+  const nextFriends = [...validFriends];
+  if (matchedIdx >= 0) {
+    const manual = nextFriends[matchedIdx];
+    nextFriends[matchedIdx] = {
+      ...manual,
+      type: 'linked',
+      account_id: friendId,
+      name: cleanName || String(manual.name || '').trim(),
+      bank_bin: '',
+      bank_account: '',
+      bank_owner: '',
+    };
+  } else {
+    // Bước 3: chưa có trong danh bạ thì thêm mới dạng linked
     nextFriends.push({
+      id: `fr_${crypto.randomBytes(4).toString('hex')}`,
+      type: 'linked',
       account_id: friendId,
       name: cleanName,
-      added_at: new Date().toISOString(),
+      bank_bin: '',
+      bank_account: '',
+      bank_owner: '',
+      note: '',
+      created_at: new Date().toISOString(),
     });
   }
 
   const updated = { ...owner, friends: nextFriends };
   await updateRow(ACCOUNTS_TAB, owner._rowIndex, ACCOUNTS_HEADERS, toSheetRecord(updated));
+  return updated;
+}
+
+export async function updateAccountFriendsAndGroups(accountId, { friends, groups } = {}) {
+  const existing = await requireAccount(accountId);
+  const updated = {
+    ...existing,
+    friends: Array.isArray(friends) ? friends : Array.isArray(existing.friends) ? existing.friends : [],
+    groups: Array.isArray(groups) ? groups : Array.isArray(existing.groups) ? existing.groups : [],
+  };
+  await updateRow(ACCOUNTS_TAB, existing._rowIndex, ACCOUNTS_HEADERS, toSheetRecord(updated));
   return updated;
 }

@@ -7,6 +7,7 @@ import { renderUserMenu } from './user-menu.js';
 import { formatVnd } from './calculator.js';
 import { createDateRangePicker } from './date-range-picker.js';
 import { ensureServerReady } from './warmup.js';
+import { initFriendsModule } from './friends.js';
 
 const VALID_TABS = ['home', 'trips', 'friends', 'debts'];
 const TAB_TITLES = {
@@ -73,6 +74,8 @@ const createDialog = enhanceDialog(document.getElementById('create-trip-dialog')
 const createForm = document.getElementById('create-trip-form');
 const tripTitleInput = document.getElementById('trip-title-input');
 const tripMembersInput = document.getElementById('trip-members-input');
+const createGroupsPicker = document.getElementById('create-groups-picker');
+const createGroupsList = document.getElementById('create-groups-list');
 const createFriendsPicker = document.getElementById('create-friends-picker');
 const createFriendsList = document.getElementById('create-friends-list');
 const createSubmitBtn = document.getElementById('create-submit-btn');
@@ -287,6 +290,10 @@ function switchTab(nextTab, { pushUrl = true, animateIndicator = true } = {}) {
     renderRecentViewed();
     if (authResolved && currentAccount && !tripsLoaded) {
       loadTrips();
+    }
+  } else if (target === 'friends') {
+    if (authResolved && currentAccount) {
+      friendsModule.loadFriends();
     }
   }
 }
@@ -914,10 +921,17 @@ createPermButtons.forEach((btn) => {
   btn.addEventListener('click', () => setCreatePermission(btn.dataset.createPerm));
 });
 
-let suggestedFriends = [];
-let friendsLoaded = false;
-let friendsLoading = false;
-const selectedFriendIds = new Set();
+let availableFriends = [];
+let availableGroups = [];
+let friendsPickerLoaded = false;
+let friendsPickerLoading = false;
+const selectedFriendKeys = new Set();
+
+function getFriendKey(friend) {
+  if (!friend) return '';
+  if (friend.account_id && friend.type !== 'manual') return `acc:${friend.account_id}`;
+  return `man:${friend.id || String(friend.name || '').trim().toLowerCase()}`;
+}
 
 function buildFriendAvatar(name, avatarUrl) {
   const wrap = document.createElement('span');
@@ -938,16 +952,56 @@ function buildFriendAvatar(name, avatarUrl) {
   return wrap;
 }
 
+function renderCreateGroupsPicker() {
+  if (!createGroupsPicker || !createGroupsList) return;
+  createGroupsList.replaceChildren();
+  const nonEmptyGroups = availableGroups.filter(
+    (g) => Array.isArray(g.members) && g.members.length > 0
+  );
+  if (!currentAccount || nonEmptyGroups.length === 0) {
+    createGroupsPicker.classList.add('hidden');
+    return;
+  }
+  createGroupsPicker.classList.remove('hidden');
+  nonEmptyGroups.forEach((group) => {
+    const memberKeys = group.members.map(getFriendKey).filter(Boolean);
+    const allSelected =
+      memberKeys.length > 0 && memberKeys.every((key) => selectedFriendKeys.has(key));
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'group-chip';
+    chip.setAttribute('aria-pressed', String(allSelected));
+    const nameEl = document.createElement('span');
+    nameEl.textContent = group.name;
+    const countEl = document.createElement('span');
+    countEl.className = 'group-chip-count';
+    countEl.textContent = `${memberKeys.length}`;
+    chip.append(nameEl, countEl);
+    chip.addEventListener('click', () => {
+      if (allSelected) {
+        memberKeys.forEach((key) => selectedFriendKeys.delete(key));
+      } else {
+        memberKeys.forEach((key) => selectedFriendKeys.add(key));
+      }
+      renderCreateGroupsPicker();
+      renderCreateFriendsPicker();
+    });
+    createGroupsList.appendChild(chip);
+  });
+}
+
 function renderCreateFriendsPicker() {
   if (!createFriendsPicker || !createFriendsList) return;
   createFriendsList.replaceChildren();
-  if (!currentAccount || suggestedFriends.length === 0) {
+  if (!currentAccount || availableFriends.length === 0) {
     createFriendsPicker.classList.add('hidden');
     return;
   }
   createFriendsPicker.classList.remove('hidden');
-  suggestedFriends.forEach((friend) => {
-    const isSelected = selectedFriendIds.has(friend.account_id);
+  availableFriends.forEach((friend) => {
+    const key = getFriendKey(friend);
+    if (!key) return;
+    const isSelected = selectedFriendKeys.has(key);
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = 'friend-chip';
@@ -965,45 +1019,76 @@ function renderCreateFriendsPicker() {
       chip.appendChild(check);
     }
     chip.addEventListener('click', () => {
-      if (selectedFriendIds.has(friend.account_id)) {
-        selectedFriendIds.delete(friend.account_id);
+      if (selectedFriendKeys.has(key)) {
+        selectedFriendKeys.delete(key);
       } else {
-        selectedFriendIds.add(friend.account_id);
+        selectedFriendKeys.add(key);
       }
+      renderCreateGroupsPicker();
       renderCreateFriendsPicker();
     });
     createFriendsList.appendChild(chip);
   });
 }
 
-async function loadSuggestedFriends() {
-  if (!currentAccount || friendsLoaded || friendsLoading) return;
-  friendsLoading = true;
+function syncCreatePickerData(friends, groups) {
+  availableFriends = Array.isArray(friends) ? friends : [];
+  availableGroups = Array.isArray(groups) ? groups : [];
+  friendsPickerLoaded = true;
+  renderCreateGroupsPicker();
+  renderCreateFriendsPicker();
+}
+
+async function loadFriendsForCreateModal() {
+  if (!currentAccount || friendsPickerLoading) return;
+  if (friendsModule.isLoaded()) {
+    const st = friendsModule.getState();
+    syncCreatePickerData(st.friends, st.groups);
+    return;
+  }
+  if (friendsPickerLoaded) return;
+  friendsPickerLoading = true;
   try {
-    const data = await apiGet('/api/auth/friends');
-    suggestedFriends = Array.isArray(data?.friends) ? data.friends : [];
-    friendsLoaded = true;
-    renderCreateFriendsPicker();
-  } catch {
-    suggestedFriends = [];
-    renderCreateFriendsPicker();
+    const [overview, suggested] = await Promise.all([
+      apiGet('/api/friends').catch(() => null),
+      apiGet('/api/auth/friends').catch(() => null),
+    ]);
+    const merged = [];
+    const seenKeys = new Set();
+    const savedList = Array.isArray(overview?.friends) ? overview.friends : [];
+    const suggestedList = Array.isArray(suggested?.friends) ? suggested.friends : [];
+    for (const f of [...savedList, ...suggestedList]) {
+      const k = getFriendKey(f);
+      if (!k || seenKeys.has(k)) continue;
+      seenKeys.add(k);
+      merged.push(f);
+    }
+    merged.sort((a, b) => (a.display_name || a.name).localeCompare(b.display_name || b.name, 'vi'));
+    syncCreatePickerData(merged, overview?.groups || []);
   } finally {
-    friendsLoading = false;
+    friendsPickerLoading = false;
   }
 }
 
-function openCreateTripModal() {
+function openCreateTripModal(presetGroup = null) {
   createForm.reset();
-  selectedFriendIds.clear();
+  selectedFriendKeys.clear();
+  if (presetGroup && Array.isArray(presetGroup.members)) {
+    presetGroup.members.forEach((m) => {
+      const key = getFriendKey(m);
+      if (key) selectedFriendKeys.add(key);
+    });
+  }
   setCreatePermission('view');
+  renderCreateGroupsPicker();
   renderCreateFriendsPicker();
   openModal(createDialog);
-  loadSuggestedFriends();
+  loadFriendsForCreateModal();
   tripTitleInput.focus();
 }
 
-heroCreateBtn.addEventListener('click', openCreateTripModal);
-openCreateBtn.addEventListener('click', openCreateTripModal);
+heroCreateBtn.addEventListener('click', () => openCreateTripModal());
+openCreateBtn.addEventListener('click', () => openCreateTripModal());
 
 createForm.addEventListener('submit', async (event) => {
   event.preventDefault();
@@ -1015,13 +1100,31 @@ createForm.addEventListener('submit', async (event) => {
     .map((s) => s.trim())
     .filter(Boolean);
 
+  const linkedAccountIds = [];
+  const manualMembers = [];
+  availableFriends.forEach((f) => {
+    const key = getFriendKey(f);
+    if (!key || !selectedFriendKeys.has(key)) return;
+    if (f.account_id && f.type !== 'manual') {
+      linkedAccountIds.push(f.account_id);
+    } else {
+      manualMembers.push({
+        name: f.display_name || f.name || '',
+        bank_bin: f.bank_bin || '',
+        bank_account: f.bank_account || '',
+        bank_owner: f.bank_owner || '',
+      });
+    }
+  });
+
   const done = startBusy(createSubmitBtn, 'Đang tạo');
   try {
     const res = await apiPost('/api/trips', {
       title,
       share_permission: createPermission,
       member_names: memberNames,
-      linked_account_ids: Array.from(selectedFriendIds),
+      linked_account_ids: linkedAccountIds,
+      manual_members: manualMembers,
     });
     closeModal(createDialog);
     tripsLoaded = false;
@@ -1254,9 +1357,11 @@ function renderHeader(account) {
         await apiPost('/api/auth/logout');
         tripsLoaded = false;
         allTrips = [];
-        suggestedFriends = [];
-        friendsLoaded = false;
-        selectedFriendIds.clear();
+        availableFriends = [];
+        availableGroups = [];
+        friendsPickerLoaded = false;
+        selectedFriendKeys.clear();
+        friendsModule.reset();
         showToast('Đã đăng xuất');
         await loadAuthState();
       } catch (err) {
@@ -1414,6 +1519,19 @@ function applyAuthViewState() {
   }
 }
 
+const friendsModule = initFriendsModule({
+  getAccount: () => currentAccount,
+  openCreateTripWithPreset: (group) => openCreateTripModal(group),
+  onDataChanged: ({ friends, groups }) => {
+    if (!currentAccount) return;
+    syncCreatePickerData(friends, groups);
+  },
+  showToast,
+  openModal,
+  closeModal,
+  enhanceDialog,
+});
+
 // Reveal everything in one synchronous batch: header, skeleton removal and all content
 function finishInitialHydration() {
   initialHydrationDone = true;
@@ -1427,6 +1545,11 @@ function finishInitialHydration() {
   } else {
     revealElement(tripsGuestCard);
   }
+  friendsModule.syncAuthVisibility({
+    hydrated: true,
+    account: currentAccount,
+    revealFn: revealElement,
+  });
   if (readRecentViewed().length > 0) {
     revealElement(recentViewedSection);
   }
@@ -1449,9 +1572,10 @@ async function loadAuthState() {
   applyAuthViewState();
 
   const needTrips = Boolean(currentAccount) && activeTab === 'trips' && !tripsLoaded;
+  const needFriends = Boolean(currentAccount) && activeTab === 'friends' && !friendsModule.isLoaded();
 
   if (isInitial) {
-    // Keep header + skeletons up until trips settle too; no second inline skeleton flash
+    // Keep header + skeletons up until trips/friends settle too; no second inline skeleton flash
     if (needTrips) {
       try {
         await fetchTripsData();
@@ -1461,6 +1585,13 @@ async function loadAuthState() {
       tripsLoading.classList.add('hidden');
       renderTrips();
     }
+    if (needFriends) {
+      try {
+        await friendsModule.fetchFriendsData();
+      } catch (err) {
+        failure = failure || err;
+      }
+    }
     await new Promise((resolve) => requestAnimationFrame(resolve));
     finishInitialHydration();
   } else {
@@ -1468,10 +1599,16 @@ async function loadAuthState() {
     if (currentAccount) {
       revealElement(tripsAuthArea);
       if (needTrips) await loadTrips();
+      if (needFriends) await friendsModule.loadFriends();
     } else {
       tripsAuthArea.classList.add('hidden');
       revealElement(tripsGuestCard);
     }
+    friendsModule.syncAuthVisibility({
+      hydrated: true,
+      account: currentAccount,
+      revealFn: revealElement,
+    });
   }
 
   if (failure) showToast(failure.message || 'Không thể tải dữ liệu', 'error');

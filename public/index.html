@@ -196,6 +196,7 @@
     <link rel="stylesheet" href="/css/warmup.css" />
     <link rel="stylesheet" href="/css/home.css" />
     <link rel="stylesheet" href="/css/trips.css" />
+    <link rel="stylesheet" href="/css/friends.css" />
     <link rel="stylesheet" href="/css/mobile.css" media="(max-width: 719px) and (pointer: coarse)" />
     <link rel="preload" href="/js/mobile.js" as="script" />
     <link rel="expect" href="#mobile-ready" blocking="render" />
@@ -1050,19 +1051,180 @@
         </section>
       </div>
 
-      <!-- View 3: Hội chí cốt (tạm chưa phát triển) -->
+      <!-- View 3: Hội chí cốt -->
       <div id="view-friends" class="app-view hidden" data-view="friends">
-        <section class="card coming-soon-card">
-          <span class="badge info">Tạm chưa phát triển</span>
+        <div
+          id="friends-auth-skeleton"
+          class="trips-auth-skeleton"
+          role="status"
+          aria-label="Đang tải Hội chí cốt"
+        >
+          <div class="trips-skel-header">
+            <div class="trips-skel-title-group">
+              <span class="skeleton trips-skel-title"></span>
+              <span class="skeleton trips-skel-subtitle"></span>
+            </div>
+            <span class="skeleton trips-skel-btn"></span>
+          </div>
+          <div class="trips-skel-grid">
+            <span class="skeleton trips-skel-card"></span>
+            <span class="skeleton trips-skel-card"></span>
+          </div>
+        </div>
+
+        <section id="friends-guest-card" class="card guest-cta-card hidden">
           <h1>Hội chí cốt</h1>
           <p>
-            Nơi lưu danh bạ bạn bè thường đi chơi cùng, đồng bộ sẵn thông tin
-            VietQR và tạo nhóm mẫu để lần sau lập cuộc vui chỉ cần 1 chạm.
+            Đăng nhập để lưu danh bạ bạn bè kèm VietQR và tạo nhóm mẫu lập cuộc
+            vui chỉ trong 1 chạm.
           </p>
-          <button type="button" class="btn btn-primary" data-switch-tab="trips">
-            Về Cuộc vui của bạn
-          </button>
+          <div class="guest-cta-actions">
+            <a class="btn btn-primary" href="/login.html">Đăng nhập</a>
+            <a class="btn btn-outline" href="/register.html">Đăng ký</a>
+          </div>
         </section>
+
+        <div id="friends-auth-area" class="friends-auth-area hidden">
+          <div class="friends-header">
+            <div>
+              <h1 class="friends-title">Hội chí cốt</h1>
+              <p class="friends-subtitle">
+                Lưu danh bạ bạn bè kèm VietQR và nhóm mẫu để lập cuộc vui chỉ
+                trong 1 chạm
+              </p>
+            </div>
+            <div class="friends-header-actions">
+              <button
+                type="button"
+                id="open-create-group-btn"
+                class="btn btn-outline"
+              >
+                + Tạo nhóm mẫu
+              </button>
+              <button
+                type="button"
+                id="open-add-friend-btn"
+                class="btn btn-primary"
+              >
+                + Thêm bạn
+              </button>
+            </div>
+          </div>
+
+          <div id="friends-loading" class="friends-loading hidden">
+            <div class="trips-skel-grid">
+              <span class="skeleton trips-skel-card"></span>
+              <span class="skeleton trips-skel-card"></span>
+            </div>
+          </div>
+
+          <section
+            id="friends-groups-section"
+            class="friends-section"
+            aria-labelledby="friends-groups-heading"
+          >
+            <div class="friends-section-head">
+              <div class="friends-section-title-row">
+                <h2 id="friends-groups-heading">Nhóm mẫu</h2>
+                <span id="friends-groups-count" class="friends-count-pill">0</span>
+              </div>
+              <p class="subtitle">
+                Bấm Lập cuộc vui để chọn sẵn cả nhóm trong 1 chạm
+              </p>
+            </div>
+            <div id="friends-groups-empty" class="friends-inline-empty">
+              Chưa có nhóm mẫu nào - gom những người hay đi chung để lập cuộc vui
+              trong 1 chạm
+            </div>
+            <div id="friends-groups-list" class="friends-groups-grid"></div>
+          </section>
+
+          <section
+            id="friends-suggestions-section"
+            class="friends-section hidden"
+            aria-labelledby="friends-suggestions-heading"
+          >
+            <div class="friends-section-head">
+              <h2 id="friends-suggestions-heading">Gợi ý từ cuộc vui trước</h2>
+              <p class="subtitle">
+                Những bạn đã liên kết trong các cuộc vui của bạn nhưng chưa lưu
+                vào danh bạ
+              </p>
+            </div>
+            <div
+              id="friends-suggestions-list"
+              class="friends-suggestions-strip"
+            ></div>
+          </section>
+
+          <section
+            id="friends-directory-section"
+            class="friends-section"
+            aria-labelledby="friends-directory-heading"
+          >
+            <div class="friends-section-head">
+              <div class="friends-section-title-row">
+                <h2 id="friends-directory-heading">Danh bạ chí cốt</h2>
+                <span id="friends-total-count" class="friends-count-pill">0</span>
+              </div>
+            </div>
+
+            <div class="friends-toolbar">
+              <div
+                class="segmented friends-filter-tabs"
+                role="group"
+                aria-label="Lọc danh bạ"
+              >
+                <button
+                  type="button"
+                  data-friends-filter="all"
+                  aria-pressed="true"
+                >
+                  Tất cả
+                </button>
+                <button
+                  type="button"
+                  data-friends-filter="linked"
+                  aria-pressed="false"
+                >
+                  Đã liên kết
+                </button>
+                <button
+                  type="button"
+                  data-friends-filter="manual"
+                  aria-pressed="false"
+                >
+                  Thủ công
+                </button>
+              </div>
+
+              <div class="friends-search-wrap">
+                <input
+                  id="friends-search-input"
+                  class="form-control"
+                  type="search"
+                  placeholder="Tìm theo tên hoặc email..."
+                  aria-label="Tìm bạn trong danh bạ"
+                />
+              </div>
+            </div>
+
+            <div id="friends-empty" class="card friends-empty-card hidden">
+              <p id="friends-empty-text">
+                Chưa có người bạn nào trong Hội chí cốt
+              </p>
+              <button
+                type="button"
+                id="friends-empty-add-btn"
+                class="btn btn-primary btn-sm"
+              >
+                + Thêm bạn đầu tiên
+              </button>
+            </div>
+
+            <div id="friends-list" class="friends-grid"></div>
+          </section>
+        </div>
       </div>
 
       <!-- View 4: Sổ nợ (tạm chưa phát triển) -->
@@ -1125,13 +1287,23 @@
             />
           </div>
 
+          <div id="create-groups-picker" class="form-group mb-0 hidden">
+            <label>Chọn nhanh theo nhóm mẫu</label>
+            <div
+              id="create-groups-list"
+              class="friend-picker-list"
+              role="group"
+              aria-label="Chọn nhanh theo nhóm mẫu"
+            ></div>
+          </div>
+
           <div id="create-friends-picker" class="form-group mb-0 hidden">
-            <label>Chọn nhanh bạn bè đã liên kết</label>
+            <label>Chọn nhanh bạn bè</label>
             <div
               id="create-friends-list"
               class="friend-picker-list"
               role="group"
-              aria-label="Chọn nhanh bạn bè đã liên kết"
+              aria-label="Chọn nhanh bạn bè"
             ></div>
           </div>
 
@@ -1605,6 +1777,318 @@
           </button>
         </div>
       </div>
+    </dialog>
+
+    <!-- Dialog: Thêm / Sửa bạn trong Hội chí cốt -->
+    <dialog
+      id="friend-form-dialog"
+      class="app-dialog"
+      closedby="any"
+      aria-labelledby="friend-form-title"
+    >
+      <form id="friend-form" class="dialog-inner">
+        <div class="dialog-header">
+          <h2 id="friend-form-title">Thêm bạn chí cốt</h2>
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-dialog
+            aria-label="Đóng"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="dialog-body">
+          <div id="friend-mode-switch-wrap" class="form-group mb-0">
+            <div class="segmented" role="group" aria-label="Cách thêm bạn">
+              <button
+                type="button"
+                data-friend-mode="email"
+                aria-pressed="true"
+              >
+                Tìm theo Email
+              </button>
+              <button
+                type="button"
+                data-friend-mode="manual"
+                aria-pressed="false"
+              >
+                Thêm thủ công
+              </button>
+            </div>
+          </div>
+
+          <div id="friend-linked-summary" class="friend-lookup-preview hidden"></div>
+
+          <div id="friend-email-panel" class="friend-form-panel">
+            <div class="form-group mb-0">
+              <label for="friend-lookup-email">Email tài khoản SplitBill</label>
+              <div class="friend-lookup-row">
+                <input
+                  id="friend-lookup-email"
+                  class="form-control"
+                  type="email"
+                  placeholder="vd: tenban@gmail.com"
+                />
+                <button
+                  type="button"
+                  id="friend-lookup-btn"
+                  class="btn btn-outline"
+                >
+                  Tìm tài khoản
+                </button>
+              </div>
+              <span id="friend-lookup-error" class="form-error hidden"></span>
+            </div>
+            <div id="friend-lookup-result" class="friend-lookup-preview hidden"></div>
+          </div>
+
+          <div id="friend-manual-panel" class="friend-form-panel hidden">
+            <div class="form-group mb-0">
+              <label for="friend-name-input">Tên hiển thị</label>
+              <input
+                id="friend-name-input"
+                class="form-control"
+                type="text"
+                maxlength="80"
+                placeholder="Nhập tên bạn bè"
+              />
+            </div>
+
+            <div class="form-group mb-0">
+              <label for="friend-bank-bin">Ngân hàng VietQR (tùy chọn)</label>
+              <select id="friend-bank-bin" class="form-control">
+                <option value="">Chọn ngân hàng</option>
+              </select>
+            </div>
+
+            <div class="form-row-2">
+              <div class="form-group mb-0">
+                <label for="friend-bank-account">Số tài khoản</label>
+                <input
+                  id="friend-bank-account"
+                  class="form-control"
+                  type="text"
+                  inputmode="numeric"
+                  placeholder="Số tài khoản"
+                />
+              </div>
+              <div class="form-group mb-0">
+                <label for="friend-bank-owner">Tên chủ tài khoản</label>
+                <input
+                  id="friend-bank-owner"
+                  class="form-control"
+                  type="text"
+                  placeholder="NGUYEN VAN A"
+                />
+              </div>
+            </div>
+
+            <div id="friend-upgrade-link-wrap" class="friend-upgrade-box hidden">
+              <label for="friend-upgrade-email">
+                Liên kết tài khoản SplitBill bằng email (tùy chọn)
+              </label>
+              <div class="friend-lookup-row">
+                <input
+                  id="friend-upgrade-email"
+                  class="form-control"
+                  type="email"
+                  placeholder="Nhập email khi bạn đã tạo tài khoản"
+                />
+                <button
+                  type="button"
+                  id="friend-upgrade-lookup-btn"
+                  class="btn btn-outline btn-sm"
+                >
+                  Tìm & liên kết
+                </button>
+              </div>
+              <span id="friend-upgrade-status" class="muted text-xs"></span>
+            </div>
+          </div>
+
+          <div class="form-group mb-0">
+            <label for="friend-note-input">Ghi chú (tùy chọn)</label>
+            <input
+              id="friend-note-input"
+              class="form-control"
+              type="text"
+              maxlength="160"
+              placeholder="VD: Bạn đại học, hay đặt xe chung"
+            />
+          </div>
+
+          <span id="friend-form-error" class="form-error hidden"></span>
+        </div>
+
+        <div class="dialog-footer">
+          <button type="button" class="btn btn-outline" data-close-dialog>
+            Hủy
+          </button>
+          <button type="submit" id="friend-submit-btn" class="btn btn-primary">
+            Lưu bạn
+          </button>
+        </div>
+      </form>
+    </dialog>
+
+    <!-- Dialog: Xem chi tiết bạn trong Hội chí cốt -->
+    <dialog
+      id="friend-detail-dialog"
+      class="app-dialog"
+      closedby="any"
+      aria-labelledby="friend-detail-name"
+    >
+      <div class="dialog-inner">
+        <div class="dialog-header">
+          <h2 id="friend-detail-name">Chi tiết bạn bè</h2>
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-dialog
+            aria-label="Đóng"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="dialog-body">
+          <div id="friend-detail-content" class="friend-detail-body"></div>
+        </div>
+
+        <div class="dialog-footer friend-detail-footer">
+          <button
+            type="button"
+            id="friend-detail-delete-btn"
+            class="btn btn-danger-outline"
+          >
+            Xóa
+          </button>
+          <div class="friend-detail-footer-right">
+            <button
+              type="button"
+              id="friend-detail-edit-btn"
+              class="btn btn-outline"
+            >
+              Chỉnh sửa
+            </button>
+            <button type="button" class="btn btn-primary" data-close-dialog>
+              Đóng
+            </button>
+          </div>
+        </div>
+      </div>
+    </dialog>
+
+    <!-- Dialog: Tạo / Sửa nhóm mẫu -->
+    <dialog
+      id="group-form-dialog"
+      class="app-dialog"
+      closedby="any"
+      aria-labelledby="group-form-title"
+    >
+      <form id="group-form" class="dialog-inner">
+        <div class="dialog-header">
+          <h2 id="group-form-title">Tạo nhóm mẫu</h2>
+          <button
+            type="button"
+            class="icon-btn"
+            data-close-dialog
+            aria-label="Đóng"
+          >
+            <svg
+              viewBox="0 0 24 24"
+              width="18"
+              height="18"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              <path d="M18 6 6 18M6 6l12 12"></path>
+            </svg>
+          </button>
+        </div>
+
+        <div class="dialog-body">
+          <div class="form-group mb-0">
+            <label for="group-name-input">Tên nhóm mẫu</label>
+            <input
+              id="group-name-input"
+              class="form-control"
+              type="text"
+              maxlength="60"
+              required
+              placeholder="VD: Nhóm đại học, Team công ty"
+            />
+          </div>
+
+          <div class="form-group mb-0">
+            <div class="group-picker-head">
+              <label>Chọn thành viên từ danh bạ</label>
+              <span id="group-selected-count" class="muted text-xs">
+                Đã chọn 0
+              </span>
+            </div>
+            <div
+              id="group-members-picker"
+              class="group-member-pick-list"
+              role="group"
+              aria-label="Chọn thành viên vào nhóm mẫu"
+            ></div>
+            <span id="group-members-empty" class="muted text-xs hidden">
+              Hãy thêm bạn bè vào Danh bạ chí cốt trước khi tạo nhóm mẫu
+            </span>
+          </div>
+
+          <span id="group-form-error" class="form-error hidden"></span>
+        </div>
+
+        <div class="dialog-footer">
+          <button
+            type="button"
+            id="group-delete-btn"
+            class="btn btn-danger-outline hidden"
+          >
+            Xóa nhóm
+          </button>
+          <div class="friend-detail-footer-right">
+            <button type="button" class="btn btn-outline" data-close-dialog>
+              Hủy
+            </button>
+            <button type="submit" id="group-submit-btn" class="btn btn-primary">
+              Lưu nhóm
+            </button>
+          </div>
+        </div>
+      </form>
     </dialog>
 
     <div
