@@ -81,6 +81,7 @@ const RECEIPT_SYSTEM_INSTRUCTION = [
   'Nếu một dòng ghi khuyến mãi/giảm giá riêng gắn với món, ghi discount là số âm (VD: -1800).',
   'Nếu hóa đơn có voucher hoặc giảm giá chung ở cuối bill, ghi extra_discount là số âm.',
   'Không tự bịa dòng không có trên ảnh. Nếu có chỗ mờ hoặc mất góc, ghi chú ngắn bằng tiếng Việt vào confidence_note.',
+  'Nếu có nhiều ảnh gửi kèm, chúng là các đoạn chụp nối tiếp từ trên xuống dưới của CÙNG MỘT hóa đơn dài (mép ảnh sau có thể trùng vài dòng với mép ảnh trước). Hãy ghép nối toàn bộ các mặt hàng theo đúng thứ tự, loại bỏ các dòng bị trùng lặp giữa 2 ảnh liền kề, và chỉ lấy 1 giá trị extra_discount, extra_fee, printed_total cuối cùng của cả hóa đơn.',
   'Chỉ trả về JSON hợp lệ theo đúng schema được yêu cầu.',
 ].join('\n');
 
@@ -154,7 +155,7 @@ export function normalizeReceiptResult(raw = {}) {
   };
 }
 
-export async function parseReceiptImage({ buffer, mimeType, tier = 'default' }) {
+export async function parseReceiptImage({ buffer, mimeType, images, tier = 'default' }) {
   if (!config.geminiApiKey) {
     throw createHttpError(
       'Chưa cấu hình GEMINI_API_KEY. Vui lòng thiết lập biến môi trường GEMINI_API_KEY trước khi quét hóa đơn.',
@@ -162,13 +163,35 @@ export async function parseReceiptImage({ buffer, mimeType, tier = 'default' }) 
     );
   }
 
-  if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
+  const rawList = Array.isArray(images) && images.length > 0
+    ? images
+    : buffer
+      ? [{ buffer, mimeType }]
+      : [];
+
+  const normalizedImages = rawList.filter(
+    (img) => img && Buffer.isBuffer(img.buffer) && img.buffer.length > 0
+  );
+
+  if (normalizedImages.length === 0) {
     throw createHttpError('Dữ liệu ảnh hóa đơn trống.', 400);
   }
 
   const normalizedTier = tier === 'pro' ? 'pro' : 'default';
   const model = normalizedTier === 'pro' ? config.geminiModelPro : config.geminiModelDefault;
-  const safeMime = String(mimeType || 'image/webp').trim() || 'image/webp';
+  const isMulti = normalizedImages.length > 1;
+
+  const inputParts = normalizedImages.map((img) => ({
+    type: 'image',
+    mime_type: String(img.mimeType || 'image/webp').trim() || 'image/webp',
+    data: img.buffer.toString('base64'),
+  }));
+  inputParts.push({
+    type: 'text',
+    text: isMulti
+      ? `Đây là ${normalizedImages.length} ảnh chụp nối tiếp từ trên xuống dưới của cùng một hóa đơn dài. Hãy ghép nối toàn bộ mặt hàng theo đúng thứ tự, loại bỏ các dòng bị trùng lặp ở phần mép chồng giữa 2 ảnh liên tiếp, lấy tổng tiền/giảm giá/phụ phí cuối cùng và trả về đúng 1 JSON theo schema.`
+      : 'Hãy đọc ảnh hóa đơn này và trích xuất toàn bộ dữ liệu theo JSON schema.',
+  });
 
   const ai = new GoogleGenAI({ apiKey: config.geminiApiKey });
   const interaction = await ai.interactions.create({
@@ -179,17 +202,7 @@ export async function parseReceiptImage({ buffer, mimeType, tier = 'default' }) 
       temperature: 0.1,
       thinking_level: normalizedTier === 'pro' ? 'medium' : 'minimal',
     },
-    input: [
-      {
-        type: 'image',
-        mime_type: safeMime,
-        data: buffer.toString('base64'),
-      },
-      {
-        type: 'text',
-        text: 'Hãy đọc ảnh hóa đơn này và trích xuất toàn bộ dữ liệu theo JSON schema.',
-      },
-    ],
+    input: inputParts,
     response_format: {
       type: 'text',
       mime_type: 'application/json',

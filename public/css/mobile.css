@@ -144,16 +144,23 @@ html body
   right: 0;
   bottom: 0;
   z-index: 40;
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: 1fr;
   height: calc(var(--tabbar-h) + env(safe-area-inset-bottom));
   padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
     env(safe-area-inset-left);
+  overflow: hidden;
   background: var(--topbar-bg);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-top: 1px solid var(--border);
+}
+
+.tabbar-track {
+  position: relative;
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  width: 100%;
+  height: var(--tabbar-h);
 }
 
 .tabbar[hidden] {
@@ -163,6 +170,9 @@ html body
 /* Nút quay lại của trang chi tiết chiếm một cột hẹp bên trái */
 .tabbar.has-back {
   --back: 56px;
+}
+
+.tabbar.has-back .tabbar-track {
   grid-template-columns: var(--back);
 }
 
@@ -177,33 +187,170 @@ html body
   outline-offset: -4px;
 }
 
-/* ===== Quay lại: trang cũ trượt ra phải, trang đích trượt vào từ trái ===== */
-html:is(.slide-back-out, .slide-back-in) body {
+/* ===== Chuyển trang hai chiều: View Transitions nguyên bản (không chớp màn trắng) ===== */
+html.vt-nav .tabbar {
+  view-transition-name: tabbar-shell;
+}
+
+html.vt-nav .tabbar-track {
+  view-transition-name: tabbar-track;
+}
+
+::view-transition {
+  background: var(--bg);
+}
+
+/* Giữ nguyên nền thanh tabbar, cắt gọn vùng trượt ruột tab */
+html:active-view-transition-type(nav-back)::view-transition-group(tabbar-shell),
+html:active-view-transition-type(nav-forward)::view-transition-group(tabbar-shell) {
+  z-index: 40;
+  animation: none;
+}
+
+html:active-view-transition-type(nav-back)::view-transition-old(tabbar-shell),
+html:active-view-transition-type(nav-forward)::view-transition-old(tabbar-shell) {
+  animation: none;
+  opacity: 0;
+}
+
+html:active-view-transition-type(nav-back)::view-transition-new(tabbar-shell),
+html:active-view-transition-type(nav-forward)::view-transition-new(tabbar-shell) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html:active-view-transition-type(nav-back)::view-transition-group(tabbar-track),
+html:active-view-transition-type(nav-forward)::view-transition-group(tabbar-track) {
+  z-index: 41;
+  overflow: clip;
+  animation: none;
+}
+
+html:active-view-transition-type(nav-back)::view-transition-old(tabbar-track),
+html:active-view-transition-type(nav-back)::view-transition-new(tabbar-track),
+html:active-view-transition-type(nav-forward)::view-transition-old(tabbar-track),
+html:active-view-transition-type(nav-forward)::view-transition-new(tabbar-track) {
+  mix-blend-mode: normal;
+}
+
+/* Quay lại (3 phần -> 4 phần, trái sang phải đồng thời) */
+html:active-view-transition-type(nav-back)::view-transition-old(root) {
+  animation: slide-out-right 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(nav-back)::view-transition-new(root) {
+  mask-image: none;
+  -webkit-mask-image: none;
+  animation: slide-in-from-left 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(nav-back)::view-transition-old(tabbar-track) {
+  animation: slide-out-right-fade 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(nav-back)::view-transition-new(tabbar-track) {
+  animation: slide-in-from-left-fade 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Mở cuộc vui (4 phần -> 3 phần, phải sang trái đồng thời) */
+html:active-view-transition-type(nav-forward)::view-transition-old(root) {
+  animation: slide-out-left 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(nav-forward)::view-transition-new(root) {
+  mask-image: none;
+  -webkit-mask-image: none;
+  animation: slide-in-from-right 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(nav-forward)::view-transition-old(tabbar-track) {
+  animation: slide-out-left-fade 340ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html:active-view-transition-type(nav-forward)::view-transition-new(tabbar-track) {
+  animation: slide-in-from-right-fade 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Dự phòng cho trình duyệt cũ chưa hỗ trợ View Transitions đa trang */
+html:is(.slide-back-in, .slide-forward-in) body {
   overflow-x: clip;
 }
 
-html.slide-back-out body > :is(header, main) {
-  animation: slide-back-out 250ms ease-in forwards;
+html:is(.slide-back-in, .slide-forward-in) .tabbar-track {
+  will-change: transform, opacity;
 }
 
 html.slide-back-in body > :is(header, main) {
-  animation: slide-back-in 500ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: slide-in-from-left 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
-@keyframes slide-back-out {
+html.slide-back-in .tabbar-track {
+  animation: slide-in-from-left-fade 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.slide-forward-in body > :is(header, main) {
+  animation: slide-in-from-right 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+html.slide-forward-in .tabbar-track {
+  animation: slide-in-from-right-fade 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes slide-out-right {
   to {
     transform: translateX(100%);
   }
 }
 
-@keyframes slide-back-in {
+@keyframes slide-out-right-fade {
+  to {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in-from-left {
   from {
     transform: translateX(-100%);
   }
 }
 
+@keyframes slide-in-from-left-fade {
+  from {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-out-left {
+  to {
+    transform: translateX(-100%);
+  }
+}
+
+@keyframes slide-out-left-fade {
+  to {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in-from-right {
+  from {
+    transform: translateX(100%);
+  }
+}
+
+@keyframes slide-in-from-right-fade {
+  from {
+    transform: translateX(100%);
+    opacity: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  html.slide-back-in body > :is(header, main) {
+  html:is(.slide-back-in, .slide-forward-in)
+    :is(body > header, body > main, .tabbar-track) {
     animation: none;
   }
 }
@@ -297,8 +444,8 @@ body:has(#trip-content.hidden) #open-receipt-scan-btn {
   animation-fill-mode: backwards;
 }
 
-/* Trang đang tải hoặc lỗi thì chưa có gì để chuyển tab */
-body:has(#trip-content.hidden) .tabbar,
+/* Trang lỗi thì ẩn thanh tab; khi đang tải vẫn hiện để trượt mượt từ trang trước */
+body:has(#error-card:not(.hidden)) .tabbar,
 body:has(
     :is(
         textarea,
@@ -1106,8 +1253,8 @@ html dialog.app-dialog.app-dialog[open]::backdrop,
 .tabbar-indicator {
   position: absolute;
   top: calc((var(--tabbar-h) - 48px) / 2);
-  left: calc(env(safe-area-inset-left) + var(--back, 0px));
-  width: calc((100% - env(safe-area-inset-left) - env(safe-area-inset-right) - var(--back, 0px)) / var(--tabs));
+  left: var(--back, 0px);
+  width: calc((100% - var(--back, 0px)) / var(--tabs));
   height: 30px;
   transform: translateX(calc(var(--tab) * 100%));
   transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1);

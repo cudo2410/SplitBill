@@ -32,6 +32,8 @@ function createTabbar(tabs, label, onCreate) {
   const bar = document.createElement('nav');
   bar.className = 'tabbar';
   bar.setAttribute('aria-label', label);
+  const track = document.createElement('div');
+  track.className = 'tabbar-track';
   for (const [key, text, icon] of tabs) {
     const button = document.createElement('button');
     button.type = 'button';
@@ -41,16 +43,104 @@ function createTabbar(tabs, label, onCreate) {
     caption.textContent = text;
     button.append(caption);
     onCreate(button, key);
-    bar.append(button);
+    track.append(button);
   }
+  bar.append(track);
   document.body.append(bar);
   return bar;
 }
 
+const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+let pendingNavDir = '';
+
+const isHomePath = (pathname) => pathname === '/' || pathname.endsWith('/index.html');
+const isTripPath = (pathname) => pathname.endsWith('/trip.html');
+
+function detectNavDirection(fromPath, toPath) {
+  if (isTripPath(fromPath) && isHomePath(toPath)) return 'back';
+  if (isHomePath(fromPath) && isTripPath(toPath)) return 'forward';
+  return '';
+}
+
+function navigateWithSlide(href, direction) {
+  // Đóng dialog đang mở (ví dụ Chia sẻ / Tạo cuộc vui) để ảnh chụp chuyển trang thấy rõ danh sách và thanh tab
+  document.querySelectorAll('dialog[open]').forEach((dialog) => dialog.close());
+  if (mobileQuery.matches && !reducedMotion.matches) {
+    pendingNavDir = direction;
+    try {
+      sessionStorage.setItem('splitbill_nav_transition', `${direction}:${Date.now()}`);
+    } catch {
+      // Không lưu được thì trình duyệt vẫn tự chuyển trang bình thường
+    }
+  }
+  // Chuyển trang ngay để trình duyệt giữ nguyên trang cũ tới khi trang mới sẵn sàng (không chớp màn trắng)
+  location.assign(href);
+}
+
+window.addEventListener('pageswap', (event) => {
+  if (!event.viewTransition || !mobileQuery.matches || reducedMotion.matches) return;
+  let toPath = '';
+  try {
+    const targetUrl = event.activation?.entry?.url;
+    if (targetUrl) toPath = new URL(targetUrl, location.origin).pathname;
+  } catch {
+    toPath = '';
+  }
+  const dir = (toPath ? detectNavDirection(location.pathname, toPath) : '') || pendingNavDir;
+  if (dir !== 'back' && dir !== 'forward') return;
+  try {
+    sessionStorage.setItem('splitbill_nav_transition', `${dir}:${Date.now()}`);
+  } catch {
+    // Bỏ qua nếu không truy cập được sessionStorage
+  }
+  const root = document.documentElement;
+  root.classList.add('vt-nav');
+  event.viewTransition.types.clear();
+  event.viewTransition.types.add(dir === 'back' ? 'nav-back' : 'nav-forward');
+  event.viewTransition.finished.finally(() => root.classList.remove('vt-nav'));
+});
+
+window.addEventListener('pageshow', () => {
+  pendingNavDir = '';
+  document.documentElement.classList.remove('vt-nav', 'slide-back-in', 'slide-forward-in');
+});
+window.__splitbillNavigate = navigateWithSlide;
+
 // Script này chạy trước home.js nên các nút data-nav-tab được home.js gắn sự kiện sẵn
 function buildHomeTabbar() {
+  const params = new URLSearchParams(location.search);
+  const rawTab = String(params.get('tab') || 'home').toLowerCase();
+  const validTabs = HOME_TABS.map(([key]) => key);
+  const initialTab = validTabs.includes(rawTab) ? rawTab : 'home';
+
+  document.addEventListener('click', (event) => {
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+    const link = event.target.closest('a[href]');
+    if (!link || link.target === '_blank') return;
+    let url;
+    try {
+      url = new URL(link.href, location.origin);
+    } catch {
+      return;
+    }
+    if (url.origin !== location.origin || !url.pathname.endsWith('/trip.html')) return;
+    if (mobileQuery.matches && !reducedMotion.matches) {
+      event.preventDefault();
+      navigateWithSlide(link.href, 'forward');
+    }
+  });
   return createTabbar(HOME_TABS, 'Điều hướng chính', (button, key) => {
     button.dataset.navTab = key;
+    if (key === initialTab) button.setAttribute('aria-current', 'page');
     button.addEventListener('click', () => window.scrollTo(0, 0));
   });
 }
@@ -81,27 +171,12 @@ function buildTripTabbar() {
   back.innerHTML =
     '<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"></path></svg>';
   back.addEventListener('click', (event) => {
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!mobileQuery.matches || reducedMotion.matches) return;
     event.preventDefault();
-    const root = document.documentElement;
-    const skip = (e) => e.viewTransition?.skipTransition();
-    root.classList.add('slide-back-out');
-    window.addEventListener('pageswap', skip, { once: true });
-    setTimeout(() => {
-      try {
-        sessionStorage.setItem('splitbill_nav_back', String(Date.now()));
-      } catch {
-        // Không lưu được thì trang đích chỉ hiện bình thường
-      }
-      location.assign(back.href);
-    }, 250);
-    // Còn ở lại trang (ví dụ bấm huỷ khi đang lưu dở) thì kéo nội dung về
-    setTimeout(() => root.classList.remove('slide-back-out'), 1500);
+    navigateWithSlide(back.href, 'back');
   });
-  window.addEventListener('pageshow', () =>
-    document.documentElement.classList.remove('slide-back-out'));
   bar.classList.add('has-back');
-  bar.prepend(back);
+  bar.querySelector('.tabbar-track')?.prepend(back);
   return bar;
 }
 
@@ -109,7 +184,6 @@ let tabbar = null;
 if (document.getElementById('view-home')) tabbar = buildHomeTabbar();
 else if (document.getElementById('trip-grid')) tabbar = buildTripTabbar();
 
-const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)';
 
 function animateTabbar(bar) {
@@ -117,7 +191,7 @@ function animateTabbar(bar) {
   const indicator = document.createElement('span');
   indicator.className = 'tabbar-indicator';
   indicator.setAttribute('aria-hidden', 'true');
-  bar.prepend(indicator);
+  (bar.querySelector('.tabbar-track') || bar).prepend(indicator);
   bar.style.setProperty('--tabs', items.length);
   let last = -1;
 

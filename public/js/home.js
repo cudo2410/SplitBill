@@ -202,6 +202,14 @@ function buildShareLink(code) {
   return `${window.location.origin}/trip.html?code=${encodeURIComponent(code)}`;
 }
 
+function openTripPage(url) {
+  if (typeof window.__splitbillNavigate === 'function') {
+    window.__splitbillNavigate(url, 'forward');
+    return;
+  }
+  window.location.href = url;
+}
+
 document.querySelectorAll('[data-close-dialog]').forEach((btn) => {
   btn.addEventListener('click', () => closeModal(btn.closest('dialog')));
 });
@@ -628,7 +636,7 @@ function createTripSummaryCard(trip) {
   // Mobile: chủ phòng chạm thẻ thì mở hộp thoại chia sẻ (có nút Sửa và Xóa)
   const openCard = () => {
     if (trip.isOwner && window.matchMedia(PHONE_QUERY).matches) openShareModal(trip);
-    else window.location.href = tripUrl;
+    else openTripPage(tripUrl);
   };
   card.addEventListener('click', (event) => {
     if (event.target.closest('button, a')) return;
@@ -1019,7 +1027,7 @@ createForm.addEventListener('submit', async (event) => {
     tripsLoaded = false;
 
     if (res?.trip?.trip_code) {
-      window.location.href = `/trip.html?code=${encodeURIComponent(res.trip.trip_code)}`;
+      openTripPage(`/trip.html?code=${encodeURIComponent(res.trip.trip_code)}`);
       return;
     }
 
@@ -1123,7 +1131,7 @@ document.getElementById('share-delete-btn')?.addEventListener('click', () => {
 
 document.getElementById('share-edit-btn')?.addEventListener('click', () => {
   if (!activeShareTrip) return;
-  window.location.href = `/trip.html?code=${encodeURIComponent(activeShareTrip.trip_code)}`;
+  openTripPage(`/trip.html?code=${encodeURIComponent(activeShareTrip.trip_code)}`);
 });
 
 function openDeleteModal(trip) {
@@ -1371,7 +1379,7 @@ joinForm.addEventListener('submit', async (event) => {
   joinError.classList.add('hidden');
   try {
     await apiGet(`/api/trips/code/${encodeURIComponent(code)}`);
-    window.location.href = `/trip.html?code=${encodeURIComponent(code)}`;
+    openTripPage(`/trip.html?code=${encodeURIComponent(code)}`);
   } catch (err) {
     joinError.textContent = err.message || 'Không tìm thấy cuộc vui với mã này.';
     joinError.classList.remove('hidden');

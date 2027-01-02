@@ -120,6 +120,35 @@ export async function deleteFile(fileId) {
   return { ok: true, fileId, trashed: true };
 }
 
+export async function deleteFileInFolder(fileId, expectedParentFolderId) {
+  const cleanId = String(fileId || '').trim();
+  const cleanParent = String(expectedParentFolderId || '').trim();
+  if (!cleanId) return { ok: false, fileId: cleanId, reason: 'missing_file_id' };
+
+  const drive = getDriveClient();
+  const metaRes = await drive.files.get({
+    fileId: cleanId,
+    fields: 'id, parents, trashed',
+    supportsAllDrives: true,
+  });
+
+  if (metaRes.data.trashed) {
+    return { ok: true, fileId: cleanId, alreadyTrashed: true };
+  }
+
+  const parents = Array.isArray(metaRes.data.parents) ? metaRes.data.parents : [];
+  if (cleanParent && !parents.includes(cleanParent)) {
+    return { ok: false, fileId: cleanId, reason: 'parent_mismatch' };
+  }
+
+  await drive.files.update({
+    fileId: cleanId,
+    requestBody: { trashed: true },
+    supportsAllDrives: true,
+  });
+  return { ok: true, fileId: cleanId, trashed: true };
+}
+
 export async function checkDriveHealth() {
   if (!config.driveRootFolderId) {
     return {

@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
@@ -5,11 +6,12 @@ import { Router } from 'express';
 import multer from 'multer';
 import { ROOT_DIR } from '../config.js';
 import { loadTripByCode, requireTripEdit } from '../middleware/tripAccess.js';
-import { uploadImageBuffer, getImageStream } from '../services/drive.js';
+import { uploadImageBuffer, getImageStream, deleteFileInFolder } from '../services/drive.js';
 import { parseReceiptImage } from '../services/gemini.js';
 
 const LOCAL_UPLOADS_DIR = path.join(ROOT_DIR, 'uploads', 'receipts');
 const MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+const MAX_RECEIPT_IMAGES = 8;
 const ALLOWED_MIME_TYPES = new Set([
   'image/webp',
   'image/jpeg',
@@ -49,18 +51,26 @@ const upload = multer({
   },
 });
 
-function handleSingleUpload(req, res, next) {
-  upload.single('image')(req, res, (err) => {
+function handleReceiptUpload(req, res, next) {
+  upload.fields([
+    { name: 'images', maxCount: MAX_RECEIPT_IMAGES },
+    { name: 'image', maxCount: 1 },
+  ])(req, res, (err) => {
     if (!err) return next();
-    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
-      return res.status(400).json({ error: 'Ảnh vượt quá dung lượng tối đa 8 MB.' });
+    if (err instanceof multer.MulterError) {
+      if (err.code === 'LIMIT_FILE_SIZE') {
+        return res.status(400).json({ error: 'Ảnh vượt quá dung lượng tối đa 8 MB.' });
+      }
+      if (err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT') {
+        return res.status(400).json({ error: `Tối đa ${MAX_RECEIPT_IMAGES} ảnh cho mỗi hóa đơn.` });
+      }
     }
     const status = err.status || 400;
     return res.status(status).json({ error: err.message || 'Lỗi tải ảnh lên.' });
   });
 }
 
-function buildReceiptFileName(mimeType) {
+function buildReceiptFileName(mimeType, index = 0, total = 1) {
   const now = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   const stamp = [
@@ -72,8 +82,10 @@ function buildReceiptFileName(mimeType) {
     pad(now.getMinutes()),
     pad(now.getSeconds()),
   ].join('');
+  const rand = crypto.randomBytes(2).toString('hex');
+  const partSuffix = total > 1 ? `_${index + 1}` : '';
   const ext = MIME_TO_EXT[mimeType] || '.webp';
-  return `receipt_${stamp}${ext}`;
+  return `receipt_${stamp}_${rand}${partSuffix}${ext}`;
 }
 
 function sanitizeTripDirName(tripCode) {
@@ -134,24 +146,210 @@ async function streamToBuffer(stream, maxBytes = MAX_UPLOAD_BYTES) {
   return Buffer.concat(chunks);
 }
 
+async function storeReceiptBuffer({ tripCode, folderId, fileName, mimeType, buffer }) {
+  if (folderId) {
+    try {
+      const uploaded = await uploadImageBuffer({
+        buffer,
+        mimeType,
+        fileName,
+        folderId,
+      });
+      return {
+        ...uploaded,
+        storage: 'drive',
+        viewUrl: buildImageViewUrl(tripCode, uploaded.fileId),
+      };
+    } catch {
+      // Fallback lưu nội bộ nếu Drive chưa sẵn sàng hoặc hết dung lượng
+    }
+  }
+  const localSaved = await saveLocalReceipt({
+    tripCode,
+    fileName,
+    mimeType,
+    buffer,
+  });
+  return {
+    ...localSaved,
+    viewUrl: buildImageViewUrl(tripCode, localSaved.fileId),
+  };
+}
+
+async function loadStoredReceiptBuffer(tripCode, fileId) {
+  const localInfo = resolveLocalReceiptPath(tripCode, fileId);
+  if (localInfo) {
+    let buffer;
+    try {
+      buffer = await fsp.readFile(localInfo.fullPath);
+    } catch {
+      const err = new Error('Không tìm thấy ảnh hóa đơn đã lưu.');
+      err.status = 404;
+      throw err;
+    }
+    return {
+      fileId,
+      name: localInfo.safeFileName,
+      mimeType: localInfo.mimeType,
+      size: buffer.length,
+      storage: 'local',
+      buffer,
+    };
+  }
+
+  const imageMeta = await getImageStream(fileId);
+  const buffer = await streamToBuffer(imageMeta.stream);
+  return {
+    fileId,
+    name: imageMeta.name,
+    mimeType: imageMeta.mimeType,
+    size: imageMeta.size ?? buffer.length,
+    storage: 'drive',
+    buffer,
+  };
+}
+
+async function removeStoredReceiptFile(tripCode, folderId, fileId) {
+  const cleanId = String(fileId || '').trim();
+  if (!cleanId) return false;
+  const localInfo = resolveLocalReceiptPath(tripCode, cleanId);
+  if (localInfo) {
+    try {
+      await fsp.unlink(localInfo.fullPath);
+      return true;
+    } catch (err) {
+      if (err?.code === 'ENOENT') return false;
+      throw err;
+    }
+  }
+  const result = await deleteFileInFolder(cleanId, folderId);
+  return Boolean(result?.ok);
+}
+
+function collectReferencedReceiptIds(tripData) {
+  const used = new Set();
+  const bills = Array.isArray(tripData?.bills) ? tripData.bills : [];
+  for (const bill of bills) {
+    if (Array.isArray(bill?.receipt_file_ids)) {
+      for (const id of bill.receipt_file_ids) {
+        const clean = String(id || '').trim();
+        if (clean) used.add(clean);
+      }
+    }
+    const single = String(bill?.receipt_file_id || '').trim();
+    if (single) used.add(single);
+  }
+  return used;
+}
+
 const router = Router();
+
+router.post(
+  '/code/:code/upload',
+  loadTripByCode,
+  requireTripEdit,
+  handleReceiptUpload,
+  async (req, res, next) => {
+    try {
+      const files = [
+        ...(Array.isArray(req.files?.images) ? req.files.images : []),
+        ...(Array.isArray(req.files?.image) ? req.files.image : []),
+      ].filter((f) => f && f.buffer && f.buffer.length > 0);
+
+      if (files.length === 0) {
+        return res.status(400).json({ error: 'Vui lòng chọn ảnh hóa đơn cần lưu.' });
+      }
+      if (files.length > MAX_RECEIPT_IMAGES) {
+        return res.status(400).json({ error: `Tối đa ${MAX_RECEIPT_IMAGES} ảnh cho mỗi hóa đơn.` });
+      }
+
+      const tripCode = req.trip.index.trip_code;
+      const folderId = req.trip.record.drive_folder_id;
+      const storedFiles = await Promise.all(
+        files.map((file, idx) =>
+          storeReceiptBuffer({
+            tripCode,
+            folderId,
+            fileName: buildReceiptFileName(file.mimetype, idx, files.length),
+            mimeType: file.mimetype,
+            buffer: file.buffer,
+          })
+        )
+      );
+
+      return res.json({
+        ok: true,
+        drive_file: storedFiles[0] || null,
+        drive_files: storedFiles,
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.post(
+  '/code/:code/cleanup',
+  loadTripByCode,
+  requireTripEdit,
+  async (req, res, next) => {
+    try {
+      const rawIds = Array.isArray(req.body?.file_ids) ? req.body.file_ids : [];
+      const fileIds = Array.from(
+        new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))
+      ).slice(0, MAX_RECEIPT_IMAGES);
+
+      if (fileIds.length === 0) {
+        return res.json({ ok: true, deleted: [] });
+      }
+
+      const tripCode = req.trip.index.trip_code;
+      const folderId = req.trip.record.drive_folder_id;
+      const referenced = collectReferencedReceiptIds(req.trip.data);
+      const candidates = fileIds.filter((id) => !referenced.has(id));
+
+      const deleted = [];
+      await Promise.all(
+        candidates.map(async (id) => {
+          try {
+            const ok = await removeStoredReceiptFile(tripCode, folderId, id);
+            if (ok) deleted.push(id);
+          } catch {
+            // Bỏ qua lỗi xóa từng file riêng lẻ
+          }
+        })
+      );
+
+      return res.json({ ok: true, deleted });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
 
 router.post(
   '/code/:code/scan',
   loadTripByCode,
   requireTripEdit,
-  handleSingleUpload,
+  handleReceiptUpload,
   async (req, res, next) => {
     try {
-      if (!req.file || !req.file.buffer) {
+      const files = [
+        ...(Array.isArray(req.files?.images) ? req.files.images : []),
+        ...(Array.isArray(req.files?.image) ? req.files.image : []),
+      ].filter((f) => f && f.buffer && f.buffer.length > 0);
+
+      if (files.length === 0) {
         return res.status(400).json({ error: 'Vui lòng chọn ảnh hóa đơn cần quét.' });
+      }
+      if (files.length > MAX_RECEIPT_IMAGES) {
+        return res.status(400).json({ error: `Tối đa ${MAX_RECEIPT_IMAGES} ảnh cho mỗi hóa đơn.` });
       }
 
       const tier = req.body?.tier === 'pro' ? 'pro' : 'default';
       const shouldUpload = req.body?.upload_to_drive !== 'false';
       const tripCode = req.trip.index.trip_code;
       const folderId = req.trip.record.drive_folder_id;
-      const fileName = buildReceiptFileName(req.file.mimetype);
       const requestStart = Date.now();
       let uploadMs = 0;
       let ocrMs = 0;
@@ -160,45 +358,31 @@ router.post(
         ? (async () => {
             const uploadStart = Date.now();
             try {
-              if (folderId) {
-                try {
-                  const uploaded = await uploadImageBuffer({
-                    buffer: req.file.buffer,
-                    mimeType: req.file.mimetype,
-                    fileName,
+              return await Promise.all(
+                files.map((file, idx) =>
+                  storeReceiptBuffer({
+                    tripCode,
                     folderId,
-                  });
-                  return {
-                    ...uploaded,
-                    storage: 'drive',
-                    viewUrl: buildImageViewUrl(tripCode, uploaded.fileId),
-                  };
-                } catch {
-                  // Fallback lưu nội bộ nếu tài khoản Service Account không có dung lượng Drive
-                }
-              }
-              const localSaved = await saveLocalReceipt({
-                tripCode,
-                fileName,
-                mimeType: req.file.mimetype,
-                buffer: req.file.buffer,
-              });
-              return {
-                ...localSaved,
-                viewUrl: buildImageViewUrl(tripCode, localSaved.fileId),
-              };
+                    fileName: buildReceiptFileName(file.mimetype, idx, files.length),
+                    mimeType: file.mimetype,
+                    buffer: file.buffer,
+                  })
+                )
+              );
             } finally {
               uploadMs = Date.now() - uploadStart;
             }
           })()
-        : Promise.resolve(null);
+        : Promise.resolve([]);
 
       const scanTask = (async () => {
         const ocrStart = Date.now();
         try {
           return await parseReceiptImage({
-            buffer: req.file.buffer,
-            mimeType: req.file.mimetype,
+            images: files.map((file) => ({
+              buffer: file.buffer,
+              mimeType: file.mimetype,
+            })),
             tier,
           });
         } finally {
@@ -206,15 +390,79 @@ router.post(
         }
       })();
 
-      const [storedFile, scan] = await Promise.all([uploadTask, scanTask]);
+      const [storedFiles, scan] = await Promise.all([uploadTask, scanTask]);
       const totalMs = Date.now() - requestStart;
       console.log(
-        `[receipt-scan] code=${tripCode} model=${scan.model} upload=${uploadMs}ms ocr=${ocrMs}ms total=${totalMs}ms`
+        `[receipt-scan] code=${tripCode} images=${files.length} model=${scan.model} upload=${uploadMs}ms ocr=${ocrMs}ms total=${totalMs}ms`
       );
 
       return res.json({
         ok: true,
-        drive_file: storedFile,
+        drive_file: storedFiles[0] || null,
+        drive_files: storedFiles,
+        scan,
+        timings_ms: { uploadMs, ocrMs, totalMs },
+      });
+    } catch (err) {
+      return next(err);
+    }
+  }
+);
+
+router.post(
+  '/code/:code/rescan',
+  loadTripByCode,
+  requireTripEdit,
+  async (req, res, next) => {
+    try {
+      const rawIds = Array.isArray(req.body?.file_ids) ? req.body.file_ids : [];
+      const fileIds = Array.from(
+        new Set(rawIds.map((id) => String(id || '').trim()).filter(Boolean))
+      );
+      if (fileIds.length === 0) {
+        return res.status(400).json({ error: 'Thiếu danh sách mã file ảnh hóa đơn.' });
+      }
+      if (fileIds.length > MAX_RECEIPT_IMAGES) {
+        return res.status(400).json({ error: `Tối đa ${MAX_RECEIPT_IMAGES} ảnh cho mỗi hóa đơn.` });
+      }
+
+      const tier = req.body?.tier === 'default' ? 'default' : 'pro';
+      const tripCode = req.trip.index.trip_code;
+      const requestStart = Date.now();
+
+      const fetchStart = Date.now();
+      const loaded = await Promise.all(
+        fileIds.map((id) => loadStoredReceiptBuffer(tripCode, id))
+      );
+      const uploadMs = Date.now() - fetchStart;
+
+      const ocrStart = Date.now();
+      const scan = await parseReceiptImage({
+        images: loaded.map((item) => ({
+          buffer: item.buffer,
+          mimeType: item.mimeType,
+        })),
+        tier,
+      });
+      const ocrMs = Date.now() - ocrStart;
+      const totalMs = Date.now() - requestStart;
+      console.log(
+        `[receipt-scan] code=${tripCode} images=${loaded.length} model=${scan.model} upload=${uploadMs}ms ocr=${ocrMs}ms total=${totalMs}ms`
+      );
+
+      const driveFiles = loaded.map((item) => ({
+        fileId: item.fileId,
+        name: item.name,
+        mimeType: item.mimeType,
+        size: item.size,
+        storage: item.storage,
+        viewUrl: buildImageViewUrl(tripCode, item.fileId),
+      }));
+
+      return res.json({
+        ok: true,
+        drive_file: driveFiles[0] || null,
+        drive_files: driveFiles,
         scan,
         timings_ms: { uploadMs, ocrMs, totalMs },
       });
@@ -237,51 +485,36 @@ router.post(
 
       const tier = req.body?.tier === 'default' ? 'default' : 'pro';
       const tripCode = req.trip.index.trip_code;
-      let buffer;
-      let mimeType;
-      let name;
-      let size;
-
       const requestStart = Date.now();
-      let uploadMs = 0;
-      const localInfo = resolveLocalReceiptPath(tripCode, fileId);
-      if (localInfo) {
-        try {
-          buffer = await fsp.readFile(localInfo.fullPath);
-        } catch {
-          return res.status(404).json({ error: 'Không tìm thấy ảnh hóa đơn đã lưu.' });
-        }
-        mimeType = localInfo.mimeType;
-        name = localInfo.safeFileName;
-        size = buffer.length;
-      } else {
-        const fetchStart = Date.now();
-        const imageMeta = await getImageStream(fileId);
-        buffer = await streamToBuffer(imageMeta.stream);
-        uploadMs = Date.now() - fetchStart;
-        mimeType = imageMeta.mimeType;
-        name = imageMeta.name;
-        size = imageMeta.size ?? buffer.length;
-      }
+
+      const fetchStart = Date.now();
+      const loaded = await loadStoredReceiptBuffer(tripCode, fileId);
+      const uploadMs = Date.now() - fetchStart;
 
       const ocrStart = Date.now();
-      const scan = await parseReceiptImage({ buffer, mimeType, tier });
+      const scan = await parseReceiptImage({
+        images: [{ buffer: loaded.buffer, mimeType: loaded.mimeType }],
+        tier,
+      });
       const ocrMs = Date.now() - ocrStart;
       const totalMs = Date.now() - requestStart;
       console.log(
-        `[receipt-scan] code=${tripCode} model=${scan.model} upload=${uploadMs}ms ocr=${ocrMs}ms total=${totalMs}ms`
+        `[receipt-scan] code=${tripCode} images=1 model=${scan.model} upload=${uploadMs}ms ocr=${ocrMs}ms total=${totalMs}ms`
       );
+
+      const driveFile = {
+        fileId: loaded.fileId,
+        name: loaded.name,
+        mimeType: loaded.mimeType,
+        size: loaded.size,
+        storage: loaded.storage,
+        viewUrl: buildImageViewUrl(tripCode, loaded.fileId),
+      };
 
       return res.json({
         ok: true,
-        drive_file: {
-          fileId,
-          name,
-          mimeType,
-          size,
-          storage: localInfo ? 'local' : 'drive',
-          viewUrl: buildImageViewUrl(tripCode, fileId),
-        },
+        drive_file: driveFile,
+        drive_files: [driveFile],
         scan,
         timings_ms: { uploadMs, ocrMs, totalMs },
       });

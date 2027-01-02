@@ -173,6 +173,8 @@ const receiptFileInput = document.getElementById('receipt-file-input');
 const receiptDropzone = document.getElementById('receipt-dropzone');
 const receiptReviewGrid = document.getElementById('receipt-review-grid');
 const receiptPreviewImg = document.getElementById('receipt-preview-img');
+const receiptThumbsBar = document.getElementById('receipt-thumbs-bar');
+const receiptAddMoreBtn = document.getElementById('receipt-add-more-btn');
 const receiptPickAnotherBtn = document.getElementById(
   'receipt-pick-another-btn',
 );
@@ -198,6 +200,10 @@ const receiptViewerTitle = document.getElementById('receipt-viewer-title');
 const receiptViewerFrame = document.getElementById('receipt-viewer-frame');
 const receiptViewerImg = document.getElementById('receipt-viewer-img');
 const receiptViewerLink = document.getElementById('receipt-viewer-link');
+const receiptViewerNav = document.getElementById('receipt-viewer-nav');
+const viewerPrevBtn = document.getElementById('viewer-prev-btn');
+const viewerPageLabel = document.getElementById('viewer-page-label');
+const viewerNextBtn = document.getElementById('viewer-next-btn');
 const viewerZoomOutBtn = document.getElementById('viewer-zoom-out');
 const viewerZoomResetBtn = document.getElementById('viewer-zoom-reset');
 const viewerZoomInBtn = document.getElementById('viewer-zoom-in');
@@ -900,6 +906,22 @@ window.addEventListener('beforeunload', (event) => {
 });
 
 // ===== Flat Table Rows <-> bills[] Conversion =====
+function getBillReceiptFileIds(obj) {
+  const result = [];
+  const seen = new Set();
+  const pushId = (raw) => {
+    const id = String(raw || '').trim();
+    if (!id || seen.has(id)) return;
+    seen.add(id);
+    result.push(id);
+  };
+  if (Array.isArray(obj?.receipt_file_ids)) {
+    obj.receipt_file_ids.forEach(pushId);
+  }
+  pushId(obj?.receipt_file_id);
+  return result;
+}
+
 function billsToTableRows(bills) {
   const list = Array.isArray(bills) ? bills : [];
   const rows = [];
@@ -930,6 +952,7 @@ function billsToTableRows(bills) {
 
     const payerId = String(bill?.payer_id || '').trim();
     if (payerId) {
+      const receiptIds = getBillReceiptFileIds(bill);
       rows.push({
         type: 'payer',
         id: bill.id || makeId('bill'),
@@ -939,7 +962,8 @@ function billsToTableRows(bills) {
         extra_discount: toNumber(bill.extra_discount, 0),
         extra_fee: toNumber(bill.extra_fee, 0),
         note: String(bill.note || ''),
-        receipt_file_id: String(bill.receipt_file_id || ''),
+        receipt_file_id: receiptIds[0] || '',
+        receipt_file_ids: receiptIds,
       });
     }
   });
@@ -977,8 +1001,12 @@ function tableRowsToBills(rows) {
         note: String(row.note || ''),
         items: pendingItems,
       };
-      if (row.receipt_file_id) {
-        billObj.receipt_file_id = String(row.receipt_file_id);
+      const receiptIds = getBillReceiptFileIds(row);
+      if (receiptIds.length > 0) {
+        billObj.receipt_file_id = receiptIds[0];
+        if (receiptIds.length > 1) {
+          billObj.receipt_file_ids = receiptIds;
+        }
       }
       bills.push(billObj);
       pendingItems = [];
@@ -1878,11 +1906,13 @@ function buildPayerRowElement(row, clusterInfo, canEdit, canReorder) {
   hint.textContent = row.store_name ? row.store_name : 'Tổng cụm trên';
   rightWrap.appendChild(hint);
 
-  if (row.receipt_file_id) {
+  const receiptIds = getBillReceiptFileIds(row);
+  if (receiptIds.length > 0) {
     const viewReceiptBtn = document.createElement('button');
     viewReceiptBtn.type = 'button';
     viewReceiptBtn.className = 'payer-receipt-btn';
-    viewReceiptBtn.textContent = 'Xem hóa đơn';
+    viewReceiptBtn.textContent =
+      receiptIds.length > 1 ? `Xem hóa đơn (${receiptIds.length})` : 'Xem hóa đơn';
     viewReceiptBtn.addEventListener('click', () => openSavedReceiptViewer(row));
     rightWrap.appendChild(viewReceiptBtn);
   }
@@ -3234,12 +3264,13 @@ function recordRecentViewedTrip(trip, summary) {
 
 // ===== Receipt Scanner, Minimizable Progress Widget & Side-by-Side Review =====
 const MINI_RING_CIRCUMFERENCE = 100.53;
+const MAX_RECEIPT_IMAGES = 8;
 let scanRequestToken = 0;
+let filePickMode = 'replace';
 
 let scanState = {
-  previewUrl: '',
-  compressedFile: null,
-  driveFile: null,
+  entries: [], // [{ id, file, previewUrl, driveFile }]
+  activePreviewIndex: 0,
   billDate: '',
   printedTotal: 0,
   items: [],
@@ -3324,11 +3355,85 @@ function restoreReceiptScanDialog() {
   openModal(receiptScanDialog);
 }
 
-function revokeScanPreviewUrl() {
-  if (scanState.previewUrl) {
-    URL.revokeObjectURL(scanState.previewUrl);
-    scanState.previewUrl = '';
+function revokeAllScanPreviewUrls() {
+  scanState.entries.forEach((entry) => {
+    if (entry?.previewUrl) URL.revokeObjectURL(entry.previewUrl);
+  });
+}
+
+function setActiveScanPreview(index) {
+  if (scanState.entries.length === 0) {
+    scanState.activePreviewIndex = 0;
+    receiptPreviewImg.removeAttribute('src');
+    return;
   }
+  const safeIndex = Math.max(0, Math.min(scanState.entries.length - 1, index));
+  scanState.activePreviewIndex = safeIndex;
+  receiptPreviewImg.src = scanState.entries[safeIndex].previewUrl;
+}
+
+function renderScanThumbs() {
+  if (!receiptThumbsBar) return;
+  receiptThumbsBar.replaceChildren();
+  const count = scanState.entries.length;
+  receiptThumbsBar.classList.toggle('hidden', count <= 1);
+  if (receiptAddMoreBtn) {
+    receiptAddMoreBtn.disabled = count >= MAX_RECEIPT_IMAGES;
+    receiptAddMoreBtn.textContent =
+      count >= MAX_RECEIPT_IMAGES
+        ? `Tối đa ${MAX_RECEIPT_IMAGES} ảnh`
+        : '+ Thêm ảnh';
+  }
+  if (count <= 1) return;
+
+  scanState.entries.forEach((entry, idx) => {
+    const item = document.createElement('div');
+    item.className = 'receipt-thumb-item';
+    item.setAttribute('role', 'listitem');
+
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `receipt-thumb-btn${idx === scanState.activePreviewIndex ? ' is-active' : ''}`;
+    btn.setAttribute('aria-label', `Xem ảnh hóa đơn ${idx + 1}`);
+    const img = document.createElement('img');
+    img.src = entry.previewUrl;
+    img.alt = '';
+    btn.appendChild(img);
+    btn.addEventListener('click', () => {
+      setActiveScanPreview(idx);
+      renderScanThumbs();
+    });
+
+    const badge = document.createElement('span');
+    badge.className = 'receipt-thumb-badge';
+    badge.textContent = String(idx + 1);
+
+    const removeBtn = document.createElement('button');
+    removeBtn.type = 'button';
+    removeBtn.className = 'receipt-thumb-remove';
+    removeBtn.textContent = '×';
+    removeBtn.setAttribute('aria-label', `Xóa ảnh ${idx + 1}`);
+    removeBtn.addEventListener('click', () => removeScanEntry(entry.id));
+
+    item.append(btn, badge, removeBtn);
+    receiptThumbsBar.appendChild(item);
+  });
+}
+
+async function removeScanEntry(entryId) {
+  const idx = scanState.entries.findIndex((e) => e.id === entryId);
+  if (idx === -1) return;
+  const [removed] = scanState.entries.splice(idx, 1);
+  if (removed?.previewUrl) URL.revokeObjectURL(removed.previewUrl);
+
+  if (scanState.entries.length === 0) {
+    resetReceiptScanDialog();
+    return;
+  }
+
+  setActiveScanPreview(Math.min(scanState.activePreviewIndex, scanState.entries.length - 1));
+  renderScanThumbs();
+  await runReceiptScanRequest({ tier: 'default', useRescan: false });
 }
 
 function populateScanPayerSelect(selectedId) {
@@ -3353,11 +3458,10 @@ function populateScanPayerSelect(selectedId) {
 function resetReceiptScanDialog() {
   scanRequestToken += 1;
   stopScanProgress(0);
-  revokeScanPreviewUrl();
+  revokeAllScanPreviewUrls();
   scanState = {
-    previewUrl: '',
-    compressedFile: null,
-    driveFile: null,
+    entries: [],
+    activePreviewIndex: 0,
     billDate: '',
     printedTotal: 0,
     items: [],
@@ -3371,8 +3475,15 @@ function resetReceiptScanDialog() {
     progress: 0,
     progressTimer: null,
   };
+  filePickMode = 'replace';
   receiptFileInput.value = '';
   receiptPreviewImg.removeAttribute('src');
+  receiptThumbsBar?.replaceChildren();
+  receiptThumbsBar?.classList.add('hidden');
+  if (receiptAddMoreBtn) {
+    receiptAddMoreBtn.disabled = false;
+    receiptAddMoreBtn.textContent = '+ Thêm ảnh';
+  }
   receiptScanError.textContent = '';
   receiptScanError.classList.add('hidden');
   receiptScanningState.classList.add('hidden');
@@ -3591,13 +3702,26 @@ function renderScanItemsTable() {
   });
 }
 
-function applyScanResponse(data) {
+function applyScanResponse(data, { usedUpload = false } = {}) {
   const scan = data?.scan || {};
   const receipt = scan.receipt || {};
 
-  if (data?.drive_file) {
-    scanState.driveFile = data.drive_file;
+  const returnedFiles = Array.isArray(data?.drive_files) && data.drive_files.length > 0
+    ? data.drive_files
+    : data?.drive_file
+      ? [data.drive_file]
+      : [];
+
+  if (usedUpload && returnedFiles.length > 0) {
+    scanState.entries.forEach((entry, idx) => {
+      if (returnedFiles[idx]) entry.driveFile = returnedFiles[idx];
+    });
+  } else if (returnedFiles.length > 0 && returnedFiles.length === scanState.entries.length) {
+    scanState.entries.forEach((entry, idx) => {
+      if (returnedFiles[idx]) entry.driveFile = returnedFiles[idx];
+    });
   }
+
   scanState.model = scan.model || '';
   scanState.tier = scan.tier || 'default';
   scanState.billDate = receipt.bill_date || getTodayIso();
@@ -3616,12 +3740,12 @@ function applyScanResponse(data) {
 }
 
 async function runReceiptScanRequest({
-  file = null,
   tier = 'default',
   useRescan = false,
 } = {}) {
-  if (!currentTrip) return;
+  if (!currentTrip || scanState.entries.length === 0) return;
   const reqToken = ++scanRequestToken;
+  const imageCount = scanState.entries.length;
   scanState.isBusy = true;
   scanState.status = 'scanning';
   scanState.hasActiveSession = true;
@@ -3631,30 +3755,41 @@ async function runReceiptScanRequest({
   receiptScanError.classList.add('hidden');
   receiptResultsPane.classList.add('hidden');
   receiptScanningText.textContent =
-    tier === 'pro' ? 'Đang quét lại hóa đơn...' : 'Đang đọc hóa đơn...';
+    tier === 'pro'
+      ? `Đang quét lại ${imageCount > 1 ? `${imageCount} ảnh hóa đơn` : 'hóa đơn'}...`
+      : imageCount > 1
+        ? `Đang ghép và đọc ${imageCount} ảnh hóa đơn...`
+        : 'Đang đọc hóa đơn...';
   receiptScanningState.classList.remove('hidden');
   startScanProgress();
 
+  let usedUpload = false;
   try {
     let response;
-    if (useRescan && scanState.driveFile?.fileId) {
+    const savedIds = scanState.entries
+      .map((entry) => entry.driveFile?.fileId || '')
+      .filter(Boolean);
+    const allSaved = savedIds.length === imageCount && imageCount > 0;
+
+    if (useRescan && allSaved) {
       response = await fetch(
-        `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/rescan/${encodeURIComponent(scanState.driveFile.fileId)}`,
+        `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/rescan`,
         {
           method: 'POST',
           credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ tier }),
+          body: JSON.stringify({ file_ids: savedIds, tier }),
         },
       );
     } else {
+      // Chỉ quét OCR trước; ảnh chỉ được lưu lên Drive/local khi người dùng bấm "Thêm vào bảng chi tiêu"
+      usedUpload = false;
       const formData = new FormData();
-      formData.append('image', file);
+      scanState.entries.forEach((entry) => {
+        formData.append('images', entry.file);
+      });
       formData.append('tier', tier);
-      formData.append(
-        'upload_to_drive',
-        scanState.driveFile?.fileId ? 'false' : 'true',
-      );
+      formData.append('upload_to_drive', 'false');
       response = await fetch(
         `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/scan`,
         {
@@ -3674,7 +3809,7 @@ async function runReceiptScanRequest({
     }
     scanState.isBusy = false;
     scanState.status = 'done';
-    applyScanResponse(data);
+    applyScanResponse(data, { usedUpload });
     stopScanProgress(100);
     if (scanState.isMinimized) {
       showToast('Quét xong - mở cửa sổ góc phải');
@@ -3703,13 +3838,34 @@ async function runReceiptScanRequest({
   }
 }
 
-async function handleReceiptFileSelected(rawFile) {
-  if (!rawFile || !rawFile.type.startsWith('image/')) {
+async function handleReceiptFilesSelected(rawFiles, { append = false } = {}) {
+  const incoming = Array.from(rawFiles || []).filter(
+    (f) => f && f.type && f.type.startsWith('image/'),
+  );
+  if (incoming.length === 0) {
     showToast('Vui lòng chọn tệp hình ảnh hợp lệ', 'error');
     return;
   }
 
+  const baseCount = append ? scanState.entries.length : 0;
+  const remainingSlots = MAX_RECEIPT_IMAGES - baseCount;
+  if (remainingSlots <= 0) {
+    showToast(`Tối đa ${MAX_RECEIPT_IMAGES} ảnh cho mỗi hóa đơn`, 'error');
+    return;
+  }
+
+  let filesToAdd = incoming;
+  if (incoming.length > remainingSlots) {
+    filesToAdd = incoming.slice(0, remainingSlots);
+    showToast(`Chỉ nhận tối đa ${MAX_RECEIPT_IMAGES} ảnh cho mỗi hóa đơn`, 'error');
+  }
+
   const compressToken = ++scanRequestToken;
+  if (!append) {
+    revokeAllScanPreviewUrls();
+    scanState.entries = [];
+    scanState.activePreviewIndex = 0;
+  }
   scanState.items = [];
   scanState.hasActiveSession = true;
   scanState.status = 'scanning';
@@ -3719,25 +3875,45 @@ async function handleReceiptFileSelected(rawFile) {
   receiptReviewGrid.classList.remove('hidden');
   receiptScanError.classList.add('hidden');
   receiptResultsPane.classList.add('hidden');
-  receiptScanningText.textContent = 'Đang đọc hóa đơn...';
+  const expectedCount = baseCount + filesToAdd.length;
+  receiptScanningText.textContent =
+    expectedCount > 1
+      ? `Đang nén ${expectedCount} ảnh hóa đơn...`
+      : 'Đang đọc hóa đơn...';
   receiptScanningState.classList.remove('hidden');
   startScanProgress();
 
   try {
-    const compressed = await compressReceiptImage(rawFile, {
-      maxWidth: 1024,
-      quality: 0.78,
-    });
+    const compressedList = await Promise.all(
+      filesToAdd.map((file) =>
+        compressReceiptImage(file, {
+          maxWidth: 1024,
+          quality: 0.78,
+        }),
+      ),
+    );
     if (compressToken !== scanRequestToken) return;
-    revokeScanPreviewUrl();
-    scanState.previewUrl = URL.createObjectURL(compressed.blob);
-    scanState.compressedFile = compressed.file;
-    scanState.driveFile = null;
 
-    receiptPreviewImg.src = scanState.previewUrl;
+    const newEntries = compressedList.map((compressed) => ({
+      id: makeId('simg'),
+      file: compressed.file,
+      previewUrl: URL.createObjectURL(compressed.blob),
+      driveFile: null,
+    }));
+
+    if (append) {
+      scanState.entries.push(...newEntries);
+      scanState.entries.forEach((e) => {
+        e.driveFile = null;
+      });
+      setActiveScanPreview(scanState.entries.length - 1);
+    } else {
+      scanState.entries = newEntries;
+      setActiveScanPreview(0);
+    }
+    renderScanThumbs();
 
     await runReceiptScanRequest({
-      file: compressed.file,
       tier: 'default',
       useRescan: false,
     });
@@ -3755,21 +3931,36 @@ async function handleReceiptFileSelected(rawFile) {
   }
 }
 
-receiptDropzone.addEventListener('click', () => receiptFileInput.click());
+receiptDropzone.addEventListener('click', () => {
+  filePickMode = 'replace';
+  receiptFileInput.value = '';
+  receiptFileInput.click();
+});
 receiptDropzone.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' || event.key === ' ') {
     event.preventDefault();
+    filePickMode = 'replace';
+    receiptFileInput.value = '';
     receiptFileInput.click();
   }
 });
+receiptAddMoreBtn?.addEventListener('click', () => {
+  filePickMode = 'append';
+  receiptFileInput.value = '';
+  receiptFileInput.click();
+});
 // Giữ nguyên trang rà soát, chỉ thay ảnh khi đã chọn xong
 receiptPickAnotherBtn.addEventListener('click', () => {
+  filePickMode = 'replace';
   receiptFileInput.value = '';
   receiptFileInput.click();
 });
 receiptFileInput.addEventListener('change', () => {
-  const file = receiptFileInput.files?.[0];
-  if (file) handleReceiptFileSelected(file);
+  const files = Array.from(receiptFileInput.files || []);
+  if (files.length > 0) {
+    handleReceiptFilesSelected(files, { append: filePickMode === 'append' });
+  }
+  filePickMode = 'replace';
 });
 
 ['dragenter', 'dragover'].forEach((evtName) => {
@@ -3785,30 +3976,29 @@ receiptFileInput.addEventListener('change', () => {
   });
 });
 receiptDropzone.addEventListener('drop', (event) => {
-  const file = event.dataTransfer?.files?.[0];
-  if (file) handleReceiptFileSelected(file);
+  const files = Array.from(event.dataTransfer?.files || []);
+  if (files.length > 0) handleReceiptFilesSelected(files, { append: false });
 });
 
 document.addEventListener('paste', (event) => {
   if (!receiptScanDialog.open || scanState.isBusy) return;
   const items = Array.from(event.clipboardData?.items || []);
-  const imgItem = items.find((it) => it.type.startsWith('image/'));
-  if (!imgItem) return;
-  const file = imgItem.getAsFile();
-  if (file) handleReceiptFileSelected(file);
+  const files = items
+    .filter((it) => it.type.startsWith('image/'))
+    .map((it) => it.getAsFile())
+    .filter(Boolean);
+  if (files.length === 0) return;
+  const append = scanState.entries.length > 0 && !receiptReviewGrid.classList.contains('hidden');
+  handleReceiptFilesSelected(files, { append });
 });
 
 rescanProBtn.addEventListener('click', () => {
-  if (scanState.isBusy) return;
-  if (scanState.driveFile?.fileId) {
-    runReceiptScanRequest({ tier: 'pro', useRescan: true });
-  } else if (scanState.compressedFile) {
-    runReceiptScanRequest({
-      file: scanState.compressedFile,
-      tier: 'pro',
-      useRescan: false,
-    });
-  }
+  if (scanState.isBusy || scanState.entries.length === 0) return;
+  const allSaved = scanState.entries.every((e) => Boolean(e.driveFile?.fileId));
+  runReceiptScanRequest({
+    tier: 'pro',
+    useRescan: allSaved,
+  });
 });
 
 scanAddRowBtn.addEventListener('click', () => {
@@ -3822,6 +4012,50 @@ scanAddRowBtn.addEventListener('click', () => {
   renderScanItemsTable();
   updateScanTotalsAndMismatch();
 });
+
+async function uploadScanEntries() {
+  const formData = new FormData();
+  scanState.entries.forEach((entry) => {
+    formData.append('images', entry.file);
+  });
+  const response = await fetch(
+    `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/upload`,
+    {
+      method: 'POST',
+      credentials: 'same-origin',
+      body: formData,
+    },
+  );
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(data.error || `Không thể lưu ảnh hóa đơn (HTTP ${response.status}).`);
+  }
+  const driveFiles = Array.isArray(data?.drive_files)
+    ? data.drive_files
+    : data?.drive_file
+      ? [data.drive_file]
+      : [];
+  return driveFiles
+    .map((f) => String(f?.fileId || '').trim())
+    .filter(Boolean);
+}
+
+async function cleanupUnusedReceiptFiles(fileIds) {
+  if (!currentTrip || !Array.isArray(fileIds) || fileIds.length === 0) return;
+  try {
+    await fetch(
+      `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/cleanup`,
+      {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ file_ids: fileIds }),
+      },
+    );
+  } catch {
+    // Best-effort cleanup
+  }
+}
 
 scanApplyBtn.addEventListener('click', async () => {
   if (!currentTrip || !canUserEdit() || scanState.items.length === 0) return;
@@ -3856,35 +4090,57 @@ scanApplyBtn.addEventListener('click', async () => {
     return;
   }
 
-  newRows.push({
-    type: 'payer',
-    id: makeId('bill'),
-    payer_id: payerId,
-    store_name: storeName,
-    bill_date: scanState.billDate || getTodayIso(),
-    extra_discount: 0,
-    extra_fee: 0,
-    note: '',
-    receipt_file_id: scanState.driveFile?.fileId || '',
-  });
-
   clearTimeout(autoSaveTimer);
   autoSaveTimer = null;
 
-  const prevRowsSnapshot = cloneTableRows(tableRows);
-  const nextRows = [...tableRows, ...newRows];
-  const nextBills = tableRowsToBills(nextRows);
+  const done = startBusy(scanApplyBtn, 'Đang lưu');
+  let uploadedIds = [];
+  try {
+    const existingIds = scanState.entries
+      .map((e) => String(e.driveFile?.fileId || '').trim())
+      .filter(Boolean);
+    if (existingIds.length === scanState.entries.length && existingIds.length > 0) {
+      uploadedIds = existingIds;
+    } else if (scanState.entries.length > 0) {
+      uploadedIds = await uploadScanEntries();
+    }
 
-  const done = startBusy(scanApplyBtn, 'Đang thêm');
-  const ok = await persistImmediate(
-    { ...currentTrip.data, bills: nextBills },
-    `Đã thêm ${newRows.length - 1} mặt hàng từ hóa đơn vào bảng chi tiêu`,
-  );
-  done();
-  if (ok) {
-    pushUndoSnapshot(prevRowsSnapshot);
-    resetReceiptScanDialog();
-    closeModal(receiptScanDialog);
+    newRows.push({
+      type: 'payer',
+      id: makeId('bill'),
+      payer_id: payerId,
+      store_name: storeName,
+      bill_date: scanState.billDate || getTodayIso(),
+      extra_discount: 0,
+      extra_fee: 0,
+      note: '',
+      receipt_file_id: uploadedIds[0] || '',
+      receipt_file_ids: uploadedIds,
+    });
+
+    const prevRowsSnapshot = cloneTableRows(tableRows);
+    const nextRows = [...tableRows, ...newRows];
+    const nextBills = tableRowsToBills(nextRows);
+
+    const ok = await persistImmediate(
+      { ...currentTrip.data, bills: nextBills },
+      `Đã thêm ${newRows.length - 1} mặt hàng từ hóa đơn vào bảng chi tiêu`,
+    );
+    if (ok) {
+      pushUndoSnapshot(prevRowsSnapshot);
+      resetReceiptScanDialog();
+      closeModal(receiptScanDialog);
+    } else if (uploadedIds.length > 0) {
+      // Nếu lưu bảng chi tiêu thất bại thì dọn ngay ảnh vừa tải lên
+      cleanupUnusedReceiptFiles(uploadedIds);
+    }
+  } catch (err) {
+    if (uploadedIds.length > 0) {
+      cleanupUnusedReceiptFiles(uploadedIds);
+    }
+    showToast(err.message || 'Không thể lưu ảnh hóa đơn', 'error');
+  } finally {
+    done();
   }
 });
 
@@ -4007,15 +4263,48 @@ receiptViewerFrame.addEventListener('pointerup', endViewerPan);
 receiptViewerFrame.addEventListener('pointercancel', endViewerPan);
 receiptViewerDialog.addEventListener('close', resetViewerTransform);
 
-function openSavedReceiptViewer(payerRow) {
-  if (!currentTrip || !payerRow?.receipt_file_id) return;
-  const url = `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/image/${encodeURIComponent(payerRow.receipt_file_id)}`;
-  receiptViewerTitle.textContent = payerRow.store_name
-    ? `Hóa đơn: ${payerRow.store_name}`
-    : 'Ảnh hóa đơn đã lưu';
+let viewerFiles = [];
+let viewerFileIndex = 0;
+
+function renderSavedReceiptViewerPage() {
+  if (!currentTrip || viewerFiles.length === 0) return;
+  const fileId = viewerFiles[viewerFileIndex];
+  const url = `/api/receipts/code/${encodeURIComponent(currentTrip.trip_code)}/image/${encodeURIComponent(fileId)}`;
   resetViewerTransform();
   receiptViewerImg.src = url;
   receiptViewerLink.href = url;
+
+  const isMulti = viewerFiles.length > 1;
+  receiptViewerNav?.classList.toggle('hidden', !isMulti);
+  if (isMulti) {
+    viewerPageLabel.textContent = `Ảnh ${viewerFileIndex + 1} / ${viewerFiles.length}`;
+    viewerPrevBtn.disabled = viewerFileIndex <= 0;
+    viewerNextBtn.disabled = viewerFileIndex >= viewerFiles.length - 1;
+  }
+}
+
+viewerPrevBtn?.addEventListener('click', () => {
+  if (viewerFileIndex <= 0) return;
+  viewerFileIndex -= 1;
+  renderSavedReceiptViewerPage();
+});
+
+viewerNextBtn?.addEventListener('click', () => {
+  if (viewerFileIndex >= viewerFiles.length - 1) return;
+  viewerFileIndex += 1;
+  renderSavedReceiptViewerPage();
+});
+
+function openSavedReceiptViewer(payerRow) {
+  if (!currentTrip) return;
+  const ids = getBillReceiptFileIds(payerRow);
+  if (ids.length === 0) return;
+  viewerFiles = ids;
+  viewerFileIndex = 0;
+  receiptViewerTitle.textContent = payerRow.store_name
+    ? `Hóa đơn: ${payerRow.store_name}`
+    : 'Ảnh hóa đơn đã lưu';
+  renderSavedReceiptViewerPage();
   openModal(receiptViewerDialog);
 }
 

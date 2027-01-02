@@ -40,7 +40,8 @@
   <link rel="stylesheet" href="/css/warmup.css" />
   <link rel="stylesheet" href="/css/trip.css" />
   <link rel="stylesheet" href="/css/mobile.css" media="(max-width: 719px) and (pointer: coarse)" />
-  <script src="/js/mobile.js" defer></script>
+  <link rel="preload" href="/js/mobile.js" as="script" />
+  <link rel="expect" href="#mobile-ready" blocking="render" />
   <script src="/js/dropdown.js" defer></script>
 </head>
 <body>
@@ -594,10 +595,11 @@
       </div>
 
       <div class="dialog-body">
-        <input id="receipt-file-input" type="file" accept="image/*" class="hidden" />
+        <input id="receipt-file-input" type="file" accept="image/*" multiple class="hidden" />
 
         <div id="receipt-dropzone" class="receipt-dropzone" role="button" tabindex="0" aria-label="Chọn hoặc kéo thả ảnh hóa đơn">
-          <div class="receipt-dropzone-title">Kéo thả, dán (Ctrl+V) hoặc chọn ảnh hóa đơn</div>
+          <div class="receipt-dropzone-title">Kéo thả, dán (Ctrl+V) hoặc chọn 1 hay nhiều ảnh hóa đơn</div>
+          <span class="receipt-dropzone-hint">Hỗ trợ chọn tối đa 8 ảnh cùng lúc cho hóa đơn dài</span>
           <span class="btn btn-primary btn-sm">Chọn ảnh</span>
         </div>
 
@@ -606,7 +608,11 @@
             <div class="receipt-preview-box">
               <img id="receipt-preview-img" alt="Xem trước ảnh hóa đơn" />
             </div>
-            <button id="receipt-pick-another-btn" class="btn btn-sm" type="button">Chọn ảnh khác</button>
+            <div id="receipt-thumbs-bar" class="receipt-thumbs-bar hidden" role="list" aria-label="Danh sách ảnh hóa đơn"></div>
+            <div class="receipt-preview-actions">
+              <button id="receipt-add-more-btn" class="btn btn-sm" type="button">+ Thêm ảnh</button>
+              <button id="receipt-pick-another-btn" class="btn btn-sm" type="button">Chọn lại</button>
+            </div>
           </div>
 
           <div class="receipt-results-col">
@@ -691,6 +697,11 @@
         <div id="receipt-viewer-frame" class="receipt-viewer-frame">
           <img id="receipt-viewer-img" class="receipt-viewer-img" alt="Ảnh hóa đơn đã lưu" />
         </div>
+        <div id="receipt-viewer-nav" class="receipt-viewer-nav hidden">
+          <button id="viewer-prev-btn" class="btn btn-sm" type="button" aria-label="Ảnh trước">‹ Trước</button>
+          <span id="viewer-page-label" class="viewer-page-label">Ảnh 1 / 1</span>
+          <button id="viewer-next-btn" class="btn btn-sm" type="button" aria-label="Ảnh tiếp theo">Sau ›</button>
+        </div>
       </div>
 
       <div class="dialog-footer footer-between">
@@ -733,6 +744,8 @@
 
   <div id="toast" class="toast" popover="manual" role="status" aria-live="polite"></div>
 
+  <script src="/js/mobile.js"></script>
+  <div id="mobile-ready" hidden></div>
   <script type="module" src="/js/trip.js"></script>
 </body>
 </html>
