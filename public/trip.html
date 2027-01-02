@@ -370,6 +370,11 @@
               <input id="new-member-input" class="form-control" type="text" required placeholder="Nhập tên thành viên mới..." />
               <button id="add-member-btn" class="btn btn-primary" type="submit">Thêm người</button>
             </form>
+
+            <div id="trip-friends-picker" class="trip-friends-picker hidden">
+              <span class="trip-friends-label">Thêm nhanh bạn bè đã liên kết</span>
+              <div id="trip-friends-list" class="friend-picker-list" role="group" aria-label="Thêm nhanh bạn bè đã liên kết"></div>
+            </div>
           </section>
 
           <section class="card mb-0">
@@ -474,8 +479,10 @@
     <div class="dialog-inner">
       <div class="dialog-header">
         <div class="detail-title-group">
+          <div id="detail-member-avatar" class="detail-member-avatar hidden" aria-hidden="true"></div>
           <h2 id="breakdown-dialog-title">Chi tiết thành viên</h2>
           <span id="detail-owner-badge" class="badge ok hidden">Chủ phòng</span>
+          <span id="detail-linked-badge" class="badge info hidden">Đã liên kết</span>
         </div>
         <button type="button" class="icon-btn" data-close-dialog aria-label="Đóng">
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">

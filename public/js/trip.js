@@ -111,6 +111,8 @@ const settlementTfoot = document.getElementById('settlement-tfoot');
 const addMemberForm = document.getElementById('add-member-form');
 const newMemberInput = document.getElementById('new-member-input');
 const addMemberBtn = document.getElementById('add-member-btn');
+const tripFriendsPicker = document.getElementById('trip-friends-picker');
+const tripFriendsList = document.getElementById('trip-friends-list');
 const transfersContainer = document.getElementById('transfers-container');
 
 const shareDialog = enhanceDialog(document.getElementById('share-dialog'));
@@ -135,7 +137,9 @@ const breakdownDialog = enhanceDialog(
   document.getElementById('member-breakdown-dialog'),
 );
 const breakdownDialogTitle = document.getElementById('breakdown-dialog-title');
+const detailMemberAvatar = document.getElementById('detail-member-avatar');
 const detailOwnerBadge = document.getElementById('detail-owner-badge');
+const detailLinkedBadge = document.getElementById('detail-linked-badge');
 const breakdownList = document.getElementById('breakdown-list');
 const breakdownTotalVal = document.getElementById('breakdown-total-val');
 const detailEditBankBtn = document.getElementById('detail-edit-bank-btn');
@@ -2377,6 +2381,8 @@ function renderAll() {
   renderExpenseTable();
   renderSettlementTable();
   renderTransfers();
+  renderTripFriendsPicker();
+  if (canEdit && currentAccount) loadTripSuggestedFriends();
 
   loadingCard.classList.add('hidden');
   errorCard.classList.add('hidden');
@@ -2775,10 +2781,131 @@ function appendBankDetailRow(labelText, valueText) {
   detailBankInfo.appendChild(row);
 }
 
+let tripSuggestedFriends = [];
+let tripFriendsLoaded = false;
+let tripFriendsLoading = false;
+
+function buildFriendChipAvatar(name, avatarUrl) {
+  const wrap = document.createElement('span');
+  wrap.className = 'friend-chip-avatar';
+  const initial = (String(name || '?').trim()[0] || '?').toUpperCase();
+  if (avatarUrl) {
+    const img = document.createElement('img');
+    img.src = avatarUrl;
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => {
+      wrap.textContent = initial;
+    });
+    wrap.appendChild(img);
+  } else {
+    wrap.textContent = initial;
+  }
+  return wrap;
+}
+
+function renderTripFriendsPicker() {
+  if (!tripFriendsPicker || !tripFriendsList) return;
+  tripFriendsList.replaceChildren();
+  if (!canUserEdit() || !currentAccount || tripSuggestedFriends.length === 0) {
+    tripFriendsPicker.classList.add('hidden');
+    return;
+  }
+  const linkedIds = new Set(
+    getMembers()
+      .map((m) => String(m?.linked_account_id || '').trim())
+      .filter(Boolean),
+  );
+  const available = tripSuggestedFriends.filter(
+    (f) => f && f.account_id && !linkedIds.has(f.account_id),
+  );
+  if (available.length === 0) {
+    tripFriendsPicker.classList.add('hidden');
+    return;
+  }
+  tripFriendsPicker.classList.remove('hidden');
+  available.forEach((friend) => {
+    const displayName = friend.display_name || friend.name || 'Thành viên';
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'friend-chip';
+    chip.appendChild(buildFriendChipAvatar(displayName, friend.avatar_url));
+    const label = document.createElement('span');
+    label.textContent = `+ ${displayName}`;
+    chip.appendChild(label);
+    chip.addEventListener('click', async () => {
+      if (!canUserEdit()) return;
+      chip.disabled = true;
+      const newMember = {
+        id: makeId('m'),
+        name: displayName,
+        linked_account_id: friend.account_id,
+        avatar_url: friend.avatar_url || '',
+        bank_bin: friend.bank_bin || '',
+        bank_account: friend.bank_account || '',
+        bank_owner: friend.bank_owner || '',
+        is_settled: false,
+        is_owner: false,
+      };
+      const nextMembers = [...getMembers(), newMember];
+      const latestBills = tableRowsToBills(tableRows);
+      const ok = await persistImmediate(
+        { ...currentTrip.data, members: nextMembers, bills: latestBills },
+        `Đã thêm "${displayName}"`,
+      );
+      if (!ok) chip.disabled = false;
+    });
+    tripFriendsList.appendChild(chip);
+  });
+}
+
+async function loadTripSuggestedFriends() {
+  if (!currentAccount || tripFriendsLoaded || tripFriendsLoading) return;
+  tripFriendsLoading = true;
+  try {
+    const data = await apiGet('/api/auth/friends');
+    tripSuggestedFriends = Array.isArray(data?.friends) ? data.friends : [];
+    tripFriendsLoaded = true;
+    renderTripFriendsPicker();
+  } catch {
+    tripSuggestedFriends = [];
+    renderTripFriendsPicker();
+  } finally {
+    tripFriendsLoading = false;
+  }
+}
+
 function openBreakdownModal(memberSummary) {
   activeDetailMember = memberSummary;
+  const freshMember = getMemberById(memberSummary.id) || memberSummary;
+  const avatarUrl = String(memberSummary.avatar_url || freshMember.avatar_url || '').trim();
+  const isLinked = Boolean(memberSummary.linked_account_id || freshMember.linked_account_id || memberSummary.is_owner);
+  const initial = (String(memberSummary.name || '?').trim()[0] || '?').toUpperCase();
+
+  if (detailMemberAvatar) {
+    detailMemberAvatar.replaceChildren();
+    if (isLinked) {
+      detailMemberAvatar.classList.remove('hidden');
+      if (avatarUrl) {
+        const img = document.createElement('img');
+        img.src = avatarUrl;
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.addEventListener('error', () => {
+          detailMemberAvatar.textContent = initial;
+        });
+        detailMemberAvatar.appendChild(img);
+      } else {
+        detailMemberAvatar.textContent = initial;
+      }
+    } else {
+      detailMemberAvatar.classList.add('hidden');
+    }
+  }
+
   breakdownDialogTitle.textContent = memberSummary.name;
   detailOwnerBadge.classList.toggle('hidden', !memberSummary.is_owner);
+  detailLinkedBadge?.classList.toggle('hidden', !(isLinked && !memberSummary.is_owner));
   breakdownList.replaceChildren();
 
   const items = memberSummary.itemsBreakdown || [];

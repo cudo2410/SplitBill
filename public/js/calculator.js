@@ -279,6 +279,7 @@ export function calculateTripSummary(tripData = {}) {
       bank_account: m.bank_account || '',
       bank_owner: m.bank_owner || '',
       linked_account_id: m.linked_account_id || '',
+      avatar_url: m.avatar_url || '',
       itemsBreakdown: [],
     });
   }

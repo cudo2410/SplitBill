@@ -11,6 +11,7 @@ import {
   deleteRow,
 } from './sheets.js';
 import { ensureAccountFolder, ensureTripFolder, deleteFile } from './drive.js';
+import { listAllAccountsMap, upsertAccountFriend } from './accounts.js';
 import { calculateTripSummary } from '../../public/js/calculator.js';
 
 export const VALID_PERMISSIONS = ['view', 'edit'];
@@ -90,17 +91,48 @@ export function generateUniqueTripCode(existingCodesSet) {
   throw createHttpError('Không thể sinh mã cuộc vui duy nhất. Vui lòng thử lại.', 500);
 }
 
-export function createDefaultTripData({ ownerAccount, memberNames = [] }) {
+async function enrichMembersWithAccounts(members) {
+  const list = Array.isArray(members) ? members : [];
+  const hasLinked = list.some((m) => String(m?.linked_account_id || '').trim());
+  if (!hasLinked) return list;
+
+  try {
+    const accountsMap = await listAllAccountsMap();
+    return list.map((m) => {
+      const linkedId = String(m?.linked_account_id || '').trim();
+      if (!linkedId) return m;
+      const acc = accountsMap.get(linkedId);
+      if (!acc) return m;
+      const enriched = {
+        ...m,
+        name: acc.display_name || m.name,
+        avatar_url: acc.avatar_url || m.avatar_url || '',
+      };
+      if (acc.bank_bin && acc.bank_account) {
+        enriched.bank_bin = acc.bank_bin;
+        enriched.bank_account = acc.bank_account;
+        enriched.bank_owner = acc.bank_owner || acc.display_name || m.bank_owner || '';
+      }
+      return enriched;
+    });
+  } catch {
+    return list;
+  }
+}
+
+export function createDefaultTripData({ ownerAccount, memberNames = [], linkedMembers = [] }) {
   const ownerName =
     String(ownerAccount?.display_name || '').trim() ||
     String(ownerAccount?.email || '').split('@')[0] ||
     'Chủ phòng';
 
+  const ownerId = String(ownerAccount?.account_id || '').trim();
   const members = [
     {
       id: `m_${crypto.randomBytes(4).toString('hex')}`,
       name: ownerName,
-      linked_account_id: ownerAccount.account_id,
+      linked_account_id: ownerId,
+      avatar_url: String(ownerAccount?.avatar_url || '').trim(),
       bank_bin: ownerAccount.bank_bin || '',
       bank_account: ownerAccount.bank_account || '',
       bank_owner: ownerAccount.bank_owner || '',
@@ -110,6 +142,31 @@ export function createDefaultTripData({ ownerAccount, memberNames = [] }) {
   ];
 
   const seenNames = new Set([ownerName.toLowerCase()]);
+  const seenAccountIds = new Set(ownerId ? [ownerId] : []);
+
+  const incomingLinked = Array.isArray(linkedMembers) ? linkedMembers : [];
+  for (const acc of incomingLinked) {
+    const accId = String(acc?.account_id || '').trim();
+    if (!accId || seenAccountIds.has(accId)) continue;
+    const displayName =
+      String(acc?.display_name || acc?.name || '').trim() ||
+      String(acc?.email || '').split('@')[0] ||
+      'Thành viên';
+    seenAccountIds.add(accId);
+    seenNames.add(displayName.toLowerCase());
+    members.push({
+      id: `m_${crypto.randomBytes(4).toString('hex')}`,
+      name: displayName,
+      linked_account_id: accId,
+      avatar_url: String(acc?.avatar_url || '').trim(),
+      bank_bin: String(acc?.bank_bin || '').trim(),
+      bank_account: String(acc?.bank_account || '').replace(/\s+/g, '').trim(),
+      bank_owner: String(acc?.bank_owner || '').replace(/\s+/g, ' ').trim().toUpperCase(),
+      is_settled: false,
+      is_owner: false,
+    });
+  }
+
   const incomingNames = Array.isArray(memberNames) ? memberNames : [];
   for (const rawName of incomingNames) {
     const cleanName = String(rawName || '').trim();
@@ -121,6 +178,7 @@ export function createDefaultTripData({ ownerAccount, memberNames = [] }) {
       id: `m_${crypto.randomBytes(4).toString('hex')}`,
       name: cleanName,
       linked_account_id: '',
+      avatar_url: '',
       bank_bin: '',
       bank_account: '',
       bank_owner: '',
@@ -320,9 +378,10 @@ export async function getTripByCode(tripCode) {
   if (!foundTrip) return null;
 
   const rawData = parseJsonSafe(foundTrip.data_json, { currency: 'VND', members: [], bills: [] });
+  const rawMembers = Array.isArray(rawData?.members) ? rawData.members : [];
   const data = {
     currency: rawData?.currency || 'VND',
-    members: Array.isArray(rawData?.members) ? rawData.members : [],
+    members: await enrichMembersWithAccounts(rawMembers),
     bills: Array.isArray(rawData?.bills) ? rawData.bills : [],
   };
 
@@ -339,7 +398,10 @@ export async function getTripByCode(tripCode) {
   return { index, record, data };
 }
 
-export async function createTrip(ownerAccount, { title, share_permission = 'view', member_names = [] } = {}) {
+export async function createTrip(
+  ownerAccount,
+  { title, share_permission = 'view', member_names = [], linked_account_ids = [] } = {}
+) {
   const cleanTitle = String(title || '').trim();
   if (!cleanTitle) {
     throw createHttpError('Tên cuộc vui không được để trống.', 400);
@@ -369,7 +431,24 @@ export async function createTrip(ownerAccount, { title, share_permission = 'view
     `${sanitizeFolderPart(cleanTitle)} (${tripCode})`
   );
 
-  const data = createDefaultTripData({ ownerAccount, memberNames: member_names });
+  const cleanLinkedIds = Array.from(
+    new Set(
+      (Array.isArray(linked_account_ids) ? linked_account_ids : [])
+        .map((id) => String(id || '').trim())
+        .filter((id) => id && id !== ownerAccount.account_id)
+    )
+  );
+  let linkedMembers = [];
+  if (cleanLinkedIds.length > 0) {
+    const accountsMap = await listAllAccountsMap();
+    linkedMembers = cleanLinkedIds.map((id) => accountsMap.get(id)).filter(Boolean);
+  }
+
+  const data = createDefaultTripData({
+    ownerAccount,
+    memberNames: member_names,
+    linkedMembers,
+  });
   const dataJson = JSON.stringify(data);
 
   const record = {
@@ -561,10 +640,11 @@ export async function saveTripData(tripBundle, nextData = {}) {
     toIndexSheetRecord(updatedIndex)
   );
 
+  const enrichedMembers = await enrichMembersWithAccounts(normalizedData.members);
   return {
     index: updatedIndex,
     record: { ...tripBundle.record, title: nextTitle, updated_at: now },
-    data: normalizedData,
+    data: { ...normalizedData, members: enrichedMembers },
   };
 }
 
@@ -620,7 +700,9 @@ export async function claimTripMember(tripBundle, account, memberId) {
     if (String(m?.id || '').trim() !== targetId) return m;
     const updated = {
       ...m,
+      name: String(account.display_name || '').trim() || m.name,
       linked_account_id: accountId,
+      avatar_url: String(account.avatar_url || '').trim(),
     };
     if (hasAccountBank) {
       updated.bank_bin = String(account.bank_bin).trim();
@@ -633,10 +715,21 @@ export async function claimTripMember(tripBundle, account, memberId) {
     return updated;
   });
 
-  return saveTripData(tripBundle, {
+  const saved = await saveTripData(tripBundle, {
     ...tripBundle.data,
     members: nextMembers,
   });
+
+  try {
+    await upsertAccountFriend(tripBundle.index.owner_account_id, {
+      account_id: accountId,
+      name: targetMember.name || account.display_name || '',
+    });
+  } catch {
+    // Bỏ qua lỗi lưu danh bạ phụ để không chặn thao tác liên kết
+  }
+
+  return saved;
 }
 
 export async function unclaimTripMember(tripBundle, account) {
@@ -656,7 +749,7 @@ export async function unclaimTripMember(tripBundle, account) {
 
   const nextMembers = members.map((m) =>
     String(m?.id || '').trim() === String(claimed.id || '').trim()
-      ? { ...m, linked_account_id: '' }
+      ? { ...m, linked_account_id: '', avatar_url: '' }
       : m
   );
 
@@ -664,4 +757,67 @@ export async function unclaimTripMember(tripBundle, account) {
     ...tripBundle.data,
     members: nextMembers,
   });
+}
+
+export async function listSuggestedFriends(account) {
+  const ownerId = String(account?.account_id || '').trim();
+  if (!ownerId) return [];
+
+  await ensureCoreSheets();
+  const candidates = new Map();
+
+  const savedFriends = Array.isArray(account?.friends) ? account.friends : [];
+  for (const f of savedFriends) {
+    const fId = String(f?.account_id || '').trim();
+    if (!fId || fId === ownerId) continue;
+    if (!candidates.has(fId)) {
+      candidates.set(fId, String(f?.name || '').trim());
+    }
+  }
+
+  const ownerTabName = String(account?.sheet_tab_name || ownerId).trim();
+  if (ownerTabName) {
+    try {
+      const tabRows = await readTable(ownerTabName);
+      for (const row of tabRows) {
+        const parsed = parseJsonSafe(row.data_json, { members: [] });
+        const members = Array.isArray(parsed?.members) ? parsed.members : [];
+        for (const m of members) {
+          const linkedId = String(m?.linked_account_id || '').trim();
+          if (!linkedId || linkedId === ownerId) continue;
+          if (!candidates.has(linkedId)) {
+            candidates.set(linkedId, String(m?.name || '').trim());
+          }
+        }
+      }
+    } catch {
+      // Tab tài khoản chưa có dữ liệu thì chỉ dùng danh sách friends_json
+    }
+  }
+
+  if (candidates.size === 0) return [];
+
+  const accountsMap = await listAllAccountsMap();
+  const friends = [];
+  for (const [accId, fallbackName] of candidates.entries()) {
+    const acc = accountsMap.get(accId);
+    if (!acc) continue;
+    const displayName =
+      String(acc.display_name || '').trim() ||
+      fallbackName ||
+      String(acc.email || '').split('@')[0] ||
+      'Thành viên';
+    friends.push({
+      account_id: acc.account_id,
+      name: displayName,
+      display_name: displayName,
+      avatar_url: acc.avatar_url || '',
+      bank_bin: acc.bank_bin || '',
+      bank_account: acc.bank_account || '',
+      bank_owner: acc.bank_owner || '',
+    });
+  }
+
+  friends.sort((a, b) => (a.display_name || a.name).localeCompare(b.display_name || b.name, 'vi'));
+  return friends;
 }

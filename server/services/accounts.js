@@ -363,3 +363,51 @@ export async function updateAccountEmail(accountId, { email, current_password } 
   await updateRow(ACCOUNTS_TAB, existing._rowIndex, ACCOUNTS_HEADERS, toSheetRecord(updated));
   return updated;
 }
+
+export async function listAllAccountsMap() {
+  await ensureCoreSheets();
+  const rows = await readTable(ACCOUNTS_TAB);
+  const map = new Map();
+  for (const row of rows) {
+    const acc = normalizeAccountRow(row);
+    if (acc.account_id) map.set(acc.account_id, acc);
+  }
+  return map;
+}
+
+export async function upsertAccountFriend(ownerAccountId, { account_id, name = '' } = {}) {
+  const ownerId = String(ownerAccountId || '').trim();
+  const friendId = String(account_id || '').trim();
+  if (!ownerId || !friendId || ownerId === friendId) return null;
+
+  const owner = await findAccountById(ownerId);
+  if (!owner) return null;
+
+  const cleanName = String(name || '').trim();
+  const existingFriends = Array.isArray(owner.friends) ? owner.friends : [];
+  let found = false;
+  const nextFriends = existingFriends
+    .filter((f) => f && String(f.account_id || '').trim())
+    .map((f) => {
+      const fId = String(f.account_id || '').trim();
+      if (fId !== friendId) return f;
+      found = true;
+      return {
+        ...f,
+        account_id: friendId,
+        name: cleanName || String(f.name || '').trim(),
+      };
+    });
+
+  if (!found) {
+    nextFriends.push({
+      account_id: friendId,
+      name: cleanName,
+      added_at: new Date().toISOString(),
+    });
+  }
+
+  const updated = { ...owner, friends: nextFriends };
+  await updateRow(ACCOUNTS_TAB, owner._rowIndex, ACCOUNTS_HEADERS, toSheetRecord(updated));
+  return updated;
+}

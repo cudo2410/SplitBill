@@ -73,6 +73,8 @@ const createDialog = enhanceDialog(document.getElementById('create-trip-dialog')
 const createForm = document.getElementById('create-trip-form');
 const tripTitleInput = document.getElementById('trip-title-input');
 const tripMembersInput = document.getElementById('trip-members-input');
+const createFriendsPicker = document.getElementById('create-friends-picker');
+const createFriendsList = document.getElementById('create-friends-list');
 const createSubmitBtn = document.getElementById('create-submit-btn');
 const createPermButtons = Array.from(document.querySelectorAll('[data-create-perm]'));
 
@@ -904,10 +906,91 @@ createPermButtons.forEach((btn) => {
   btn.addEventListener('click', () => setCreatePermission(btn.dataset.createPerm));
 });
 
+let suggestedFriends = [];
+let friendsLoaded = false;
+let friendsLoading = false;
+const selectedFriendIds = new Set();
+
+function buildFriendAvatar(name, avatarUrl) {
+  const wrap = document.createElement('span');
+  wrap.className = 'friend-chip-avatar';
+  const initial = (String(name || '?').trim()[0] || '?').toUpperCase();
+  if (avatarUrl) {
+    const img = document.createElement('img');
+    img.src = avatarUrl;
+    img.alt = '';
+    img.referrerPolicy = 'no-referrer';
+    img.addEventListener('error', () => {
+      wrap.textContent = initial;
+    });
+    wrap.appendChild(img);
+  } else {
+    wrap.textContent = initial;
+  }
+  return wrap;
+}
+
+function renderCreateFriendsPicker() {
+  if (!createFriendsPicker || !createFriendsList) return;
+  createFriendsList.replaceChildren();
+  if (!currentAccount || suggestedFriends.length === 0) {
+    createFriendsPicker.classList.add('hidden');
+    return;
+  }
+  createFriendsPicker.classList.remove('hidden');
+  suggestedFriends.forEach((friend) => {
+    const isSelected = selectedFriendIds.has(friend.account_id);
+    const chip = document.createElement('button');
+    chip.type = 'button';
+    chip.className = 'friend-chip';
+    chip.setAttribute('aria-pressed', String(isSelected));
+    const displayName = friend.display_name || friend.name || 'Thành viên';
+    chip.appendChild(buildFriendAvatar(displayName, friend.avatar_url));
+    const label = document.createElement('span');
+    label.textContent = displayName;
+    chip.appendChild(label);
+    if (isSelected) {
+      const check = document.createElement('span');
+      check.className = 'friend-chip-check';
+      check.setAttribute('aria-hidden', 'true');
+      check.textContent = '✓';
+      chip.appendChild(check);
+    }
+    chip.addEventListener('click', () => {
+      if (selectedFriendIds.has(friend.account_id)) {
+        selectedFriendIds.delete(friend.account_id);
+      } else {
+        selectedFriendIds.add(friend.account_id);
+      }
+      renderCreateFriendsPicker();
+    });
+    createFriendsList.appendChild(chip);
+  });
+}
+
+async function loadSuggestedFriends() {
+  if (!currentAccount || friendsLoaded || friendsLoading) return;
+  friendsLoading = true;
+  try {
+    const data = await apiGet('/api/auth/friends');
+    suggestedFriends = Array.isArray(data?.friends) ? data.friends : [];
+    friendsLoaded = true;
+    renderCreateFriendsPicker();
+  } catch {
+    suggestedFriends = [];
+    renderCreateFriendsPicker();
+  } finally {
+    friendsLoading = false;
+  }
+}
+
 function openCreateTripModal() {
   createForm.reset();
+  selectedFriendIds.clear();
   setCreatePermission('view');
+  renderCreateFriendsPicker();
   openModal(createDialog);
+  loadSuggestedFriends();
   tripTitleInput.focus();
 }
 
@@ -930,6 +1013,7 @@ createForm.addEventListener('submit', async (event) => {
       title,
       share_permission: createPermission,
       member_names: memberNames,
+      linked_account_ids: Array.from(selectedFriendIds),
     });
     closeModal(createDialog);
     tripsLoaded = false;
@@ -1162,6 +1246,9 @@ function renderHeader(account) {
         await apiPost('/api/auth/logout');
         tripsLoaded = false;
         allTrips = [];
+        suggestedFriends = [];
+        friendsLoaded = false;
+        selectedFriendIds.clear();
         showToast('Đã đăng xuất');
         await loadAuthState();
       } catch (err) {

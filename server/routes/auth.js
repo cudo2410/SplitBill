@@ -13,6 +13,7 @@ import {
   updateAccountPassword,
   updateAccountEmail,
 } from '../services/accounts.js';
+import { listSuggestedFriends } from '../services/trips.js';
 
 const router = Router();
 
@@ -203,6 +204,15 @@ router.get('/me', (req, res) => {
     account: req.account ? toPublicAccount(req.account) : null,
     oauthRedirectUri: getRedirectUri(),
   });
+});
+
+router.get('/friends', requireAuth, async (req, res, next) => {
+  try {
+    const friends = await listSuggestedFriends(req.account);
+    return res.json({ friends });
+  } catch (err) {
+    return next(err);
+  }
 });
 
 router.put('/profile', requireAuth, async (req, res, next) => {

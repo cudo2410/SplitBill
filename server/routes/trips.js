@@ -27,11 +27,12 @@ router.get('/', requireAuth, async (req, res, next) => {
 
 router.post('/', requireAuth, async (req, res, next) => {
   try {
-    const { title, share_permission, member_names } = req.body || {};
+    const { title, share_permission, member_names, linked_account_ids } = req.body || {};
     const tripBundle = await createTrip(req.account, {
       title,
       share_permission,
       member_names,
+      linked_account_ids,
     });
     const access = {
       isOwner: true,
