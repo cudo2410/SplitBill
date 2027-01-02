@@ -285,6 +285,13 @@ body[data-mtab] #open-receipt-scan-btn {
   box-shadow: var(--shadow-md);
 }
 
+/* Nút nằm ngoài #trip-content (mobile.js chuyển ra body): chỉ hiện ở tab Chi tiêu khi có quyền sửa */
+body[data-mtab] #open-receipt-scan-btn.hidden,
+body[data-mtab]:not([data-mtab="expense"]) #open-receipt-scan-btn,
+body:has(#trip-content.hidden) #open-receipt-scan-btn {
+  display: none;
+}
+
 /* fill "both" giữ lại transform, làm nút position: fixed bên trong bị lệch */
 .reveal-fade-in {
   animation-fill-mode: backwards;

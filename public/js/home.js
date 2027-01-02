@@ -335,6 +335,53 @@ function readRecentViewed() {
   }
 }
 
+function readRawRecentViewed() {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(RECENT_VIEWED_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch {
+    return [];
+  }
+}
+
+function removeFromRecentViewed({ trip_id = '', trip_code = '' } = {}) {
+  try {
+    const codeUpper = String(trip_code || '').trim().toUpperCase();
+    const raw = readRawRecentViewed();
+    const next = raw.filter((item) => {
+      if (!item) return false;
+      const matchId = trip_id && item.trip_id === trip_id;
+      const matchCode = codeUpper && String(item.trip_code || '').trim().toUpperCase() === codeUpper;
+      return !(matchId || matchCode);
+    });
+    localStorage.setItem(RECENT_VIEWED_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+  renderRecentViewed();
+}
+
+// Cuộc vui của chính tài khoản đã bị xóa ở nơi khác thì gỡ khỏi Đã xem gần đây
+function pruneDeletedRecentViewed(trips) {
+  try {
+    const validIds = new Set(trips.map((t) => t.trip_id).filter(Boolean));
+    const validCodes = new Set(
+      trips.map((t) => String(t.trip_code || '').trim().toUpperCase()).filter(Boolean),
+    );
+    const raw = readRawRecentViewed();
+    const next = raw.filter((item) => {
+      if (!item || item.role !== 'owner') return true;
+      const code = String(item.trip_code || '').trim().toUpperCase();
+      return validIds.has(item.trip_id) || validCodes.has(code);
+    });
+    if (next.length === raw.length) return;
+    localStorage.setItem(RECENT_VIEWED_KEY, JSON.stringify(next));
+    renderRecentViewed();
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 function renderRecentViewed() {
   const items = readRecentViewed();
   recentViewedList.replaceChildren();
@@ -668,6 +715,11 @@ function getTripEffectiveDate(trip) {
   return Number.isNaN(fallback.getTime()) ? new Date(0) : fallback;
 }
 
+// Thời điểm tạo thật của cuộc vui, dùng để sắp xếp Mới nhất / Cũ nhất
+function getTripCreatedTime(trip) {
+  return Date.parse(trip?.created_at || trip?.updated_at || '') || 0;
+}
+
 function syncDateFilterIndicator() {
   const hasFilter = Boolean(filterDateFrom || filterDateTo);
   tripsDateFilterBtn?.classList.toggle('is-active', hasFilter);
@@ -733,7 +785,7 @@ function renderTrips({ animateCards = false } = {}) {
 
   filtered.sort((a, b) => {
     if (sortBy === 'oldest') {
-      return getTripEffectiveDate(a).getTime() - getTripEffectiveDate(b).getTime();
+      return getTripCreatedTime(a) - getTripCreatedTime(b);
     }
     if (sortBy === 'spent_desc') {
       return (b.summary?.totalSpent || 0) - (a.summary?.totalSpent || 0);
@@ -741,7 +793,7 @@ function renderTrips({ animateCards = false } = {}) {
     if (sortBy === 'spent_asc') {
       return (a.summary?.totalSpent || 0) - (b.summary?.totalSpent || 0);
     }
-    return getTripEffectiveDate(b).getTime() - getTripEffectiveDate(a).getTime();
+    return getTripCreatedTime(b) - getTripCreatedTime(a);
   });
 
   const wasLoadingVisible = !tripsLoading.classList.contains('hidden');
@@ -819,11 +871,8 @@ async function fetchTripsData() {
   const data = await apiGet('/api/trips');
   const owned = (Array.isArray(data.owned) ? data.owned : []).map((t) => ({ ...t, isOwner: true }));
   const recent = (Array.isArray(data.recent) ? data.recent : []).map((t) => ({ ...t, isOwner: false }));
-  allTrips = [...owned, ...recent].sort((a, b) => {
-    const tA = Date.parse(a.updated_at || '') || 0;
-    const tB = Date.parse(b.updated_at || '') || 0;
-    return tB - tA;
-  });
+  allTrips = [...owned, ...recent].sort((a, b) => getTripCreatedTime(b) - getTripCreatedTime(a));
+  pruneDeletedRecentViewed(allTrips);
   tripsLoaded = true;
 }
 
@@ -1005,6 +1054,7 @@ confirmDeleteBtn.addEventListener('click', async () => {
   const done = startBusy(confirmDeleteBtn, 'Đang xóa');
   try {
     await apiDelete(`/api/trips/code/${encodeURIComponent(target.trip_code)}`);
+    removeFromRecentViewed({ trip_id: target.trip_id, trip_code: target.trip_code });
     closeModal(deleteDialog);
     pendingDeleteTrip = null;
 
@@ -1014,17 +1064,6 @@ confirmDeleteBtn.addEventListener('click', async () => {
     });
     await playLeave(tripsGrid.querySelector(`[data-trip-code="${CSS.escape(target.trip_code)}"]`));
     renderTrips();
-
-    try {
-      const recent = readRecentViewed().filter((item) => {
-        if (target.trip_id && item.trip_id) return item.trip_id !== target.trip_id;
-        return item.trip_code !== target.trip_code;
-      });
-      localStorage.setItem(RECENT_VIEWED_KEY, JSON.stringify(recent));
-      renderRecentViewed();
-    } catch {
-      // Ignore storage errors
-    }
 
     showToast('Đã xóa cuộc vui');
   } catch (err) {

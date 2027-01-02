@@ -2194,8 +2194,11 @@ function renderSettlementTable() {
     settleBtn.className = 'settle-toggle';
     settleBtn.setAttribute('aria-pressed', String(Boolean(m.is_settled)));
     settleBtn.textContent = m.is_settled ? 'Đã thanh toán' : 'Chưa thanh toán';
-    settleBtn.disabled = !canEdit;
-    if (canEdit) {
+    settleBtn.disabled = !canEdit || Boolean(m.is_auto_settled);
+    if (m.is_auto_settled) {
+      settleBtn.title = 'Người có số dư dương cao nhất - tự động đánh dấu đã thanh toán';
+    }
+    if (canEdit && !m.is_auto_settled) {
       settleBtn.addEventListener('click', async () => {
         const shortName = getMemberShortName(m.id);
         // Đổi trạng thái ngay, lưu lỗi thì trả lại. Chữ cũ mờ đi rồi chữ mới hiện ra
@@ -2942,6 +2945,11 @@ detailDeleteMemberBtn.addEventListener('click', async () => {
   if (ok) closeModal(breakdownDialog);
 });
 
+// Đầu mối chuyển cho chủ nợ phụ thì người được đánh dấu là người nhận, còn lại là người chuyển
+function getSettleMemberId(transfer) {
+  return transfer.fromId === currentSummary?.highestCreditorId ? transfer.toId : transfer.fromId;
+}
+
 // ===== VietQR Transfer Modal (No transfer memo) =====
 function openVietQrModal(transfer) {
   activeTransfer = transfer;
@@ -2999,10 +3007,8 @@ function openVietQrModal(transfer) {
     qrTransferMissing.classList.remove('hidden');
   }
 
-  const fromMember = getMemberById(transfer.fromId);
-  const showDoneBtn = Boolean(
-    canUserEdit() && fromMember && !fromMember.is_settled,
-  );
+  const targetMember = currentSummary?.members.find((m) => m.id === getSettleMemberId(transfer));
+  const showDoneBtn = Boolean(canUserEdit() && targetMember && !targetMember.is_settled);
   markTransferDoneBtn.classList.toggle('hidden', !showDoneBtn);
 
   openModal(vietQrDialog);
@@ -3010,16 +3016,19 @@ function openVietQrModal(transfer) {
 
 markTransferDoneBtn.addEventListener('click', async () => {
   if (!activeTransfer || !canUserEdit()) return;
-  const fromId = activeTransfer.fromId;
-  const fromShort = getMemberShortName(fromId);
+  const settleMemberId = getSettleMemberId(activeTransfer);
+  const targetShort = getMemberShortName(settleMemberId);
+  const isCreditorPayout = settleMemberId === activeTransfer.toId;
   const nextMembers = getMembers().map((orig) =>
-    orig.id === fromId ? { ...orig, is_settled: true } : orig,
+    orig.id === settleMemberId ? { ...orig, is_settled: true } : orig,
   );
   const latestBills = tableRowsToBills(tableRows);
   const done = startBusy(markTransferDoneBtn, 'Đang lưu');
   const ok = await persistImmediate(
     { ...currentTrip.data, members: nextMembers, bills: latestBills },
-    `Đã đánh dấu ${fromShort} đã chuyển khoản`,
+    isCreditorPayout
+      ? `Đã đánh dấu ${targetShort} đã nhận tiền`
+      : `Đã đánh dấu ${targetShort} đã chuyển khoản`,
   );
   done();
   if (ok) closeModal(vietQrDialog);
@@ -3049,6 +3058,21 @@ function bindCopyValue(node, key, label) {
 }
 bindCopyValue(document.getElementById('qr-account-label'), 'account', 'số tài khoản');
 bindCopyValue(document.getElementById('qr-amount-label'), 'amount', 'số tiền');
+
+function removeRecentViewedTrip(tripCode) {
+  const codeUpper = String(tripCode || '').trim().toUpperCase();
+  if (!codeUpper) return;
+  try {
+    const prev = JSON.parse(localStorage.getItem(RECENT_VIEWED_KEY) || '[]');
+    const list = Array.isArray(prev) ? prev : [];
+    const next = list.filter(
+      (item) => item && String(item.trip_code || '').trim().toUpperCase() !== codeUpper,
+    );
+    localStorage.setItem(RECENT_VIEWED_KEY, JSON.stringify(next));
+  } catch {
+    // Ignore storage errors
+  }
+}
 
 function recordRecentViewedTrip(trip, summary) {
   if (!trip?.trip_code) return;
@@ -3899,6 +3923,7 @@ async function init() {
   if (!currentCode) {
     errorMsg = 'Thiếu mã cuộc vui trên đường dẫn.';
   } else if (tripResult.status === 'rejected') {
+    if (tripResult.reason?.status === 404) removeRecentViewedTrip(currentCode);
     errorMsg =
       tripResult.reason?.message || 'Không tìm thấy cuộc vui với mã này.';
   } else {

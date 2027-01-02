@@ -13,24 +13,30 @@
   const labelOf = (select) =>
     select.getAttribute('aria-label') || select.labels?.[0]?.textContent.trim() || 'Chọn một mục';
 
+  // Sau khi đóng bảng trượt, chặn cú chạm "ma" để bộ chọn gốc của iOS không bật lên
+  let suppressSelectUntil = 0;
+
   function close({ focus = true } = {}) {
     if (!current) return;
     const { select, box, isSheet } = current;
     current = null;
     if (isSheet) {
+      suppressSelectUntil = Date.now() + 450;
       box.close();
       // Chờ chuyển động đóng xong rồi mới gỡ
       setTimeout(() => box.remove(), 260);
+      if (document.activeElement === select) select.blur();
     } else {
       box.classList.add('is-closing');
       setTimeout(() => box.remove(), 140);
     }
-    if (focus && select.isConnected) select.focus({ preventScroll: true });
+    if (focus && !isSheet && select.isConnected) select.focus({ preventScroll: true });
   }
 
   function choose(select, index) {
     const changed = select.selectedIndex !== index;
-    close();
+    if (phone.matches) close({ focus: false });
+    else close();
     if (!changed) return;
     select.selectedIndex = index;
     select.dispatchEvent(new Event('input', { bubbles: true }));
@@ -90,7 +96,10 @@
       box.append(title, list);
       // Chạm ra nền mờ thì đóng
       box.addEventListener('click', (event) => {
-        if (event.target === box) close();
+        if (event.target !== box) return;
+        event.preventDefault();
+        event.stopPropagation();
+        close({ focus: false });
       });
       box.addEventListener('cancel', (event) => {
         event.preventDefault();
@@ -147,6 +156,14 @@
     return target && !target.multiple ? target : null;
   };
 
+  // Trong khoảng chặn sau khi đóng bảng trượt: nuốt cú chạm, không mở lại, không tới <select> gốc
+  const swallowGhost = (event) => {
+    if (Date.now() >= suppressSelectUntil || !selectOf(event)) return false;
+    if (event.cancelable) event.preventDefault();
+    event.stopPropagation();
+    return true;
+  };
+
   let touchStart = null;
   document.addEventListener(
     'touchstart',
@@ -161,12 +178,15 @@
   document.addEventListener(
     'touchend',
     (event) => {
+      if (swallowGhost(event)) return;
       const select = selectOf(event);
       if (!select || !touchStart) return;
       const { clientX, clientY } = event.changedTouches[0];
       // Đang cuộn trang thì bỏ qua
       if (Math.hypot(clientX - touchStart.x, clientY - touchStart.y) > 10) return;
       event.preventDefault();
+      event.stopPropagation();
+      select.blur();
       open(select);
     },
     { capture: true, passive: false },
@@ -175,6 +195,7 @@
   document.addEventListener(
     'mousedown',
     (event) => {
+      if (swallowGhost(event)) return;
       if (selectOf(event)) event.preventDefault();
     },
     true,
@@ -183,10 +204,22 @@
   document.addEventListener(
     'click',
     (event) => {
+      if (swallowGhost(event)) return;
       const select = selectOf(event);
       if (!select) return;
       event.preventDefault();
       open(select);
+    },
+    true,
+  );
+
+  // iOS bật bộ chọn hệ thống khi <select> nhận focus: bỏ focus ngay trên điện thoại
+  document.addEventListener(
+    'focus',
+    (event) => {
+      if (!phone.matches) return;
+      const select = selectOf(event);
+      if (select) select.blur();
     },
     true,
   );

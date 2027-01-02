@@ -307,9 +307,25 @@ export function calculateTripSummary(tripData = {}) {
     return summary;
   });
 
-  const members = Array.from(memberMap.values()).map((member) => ({
+  const withBalance = Array.from(memberMap.values()).map((member) => ({
     ...member,
     balance: member.paid - member.consumed,
+  }));
+
+  // Người có số dư dương cao nhất là đầu mối nhận tiền nên tự động coi như đã thanh toán
+  let highestCreditorId = null;
+  let highestBalance = 0.5;
+  for (const member of withBalance) {
+    if (member.balance > highestBalance) {
+      highestBalance = member.balance;
+      highestCreditorId = member.id;
+    }
+  }
+
+  const members = withBalance.map((member) => ({
+    ...member,
+    is_auto_settled: member.id === highestCreditorId,
+    is_settled: Boolean(member.is_settled) || member.id === highestCreditorId,
   }));
 
   const transfers = simplifyDebts(members);
@@ -319,6 +335,7 @@ export function calculateTripSummary(tripData = {}) {
     totalBills: rawBills.length,
     totalItems,
     unassignedItemsCount,
+    highestCreditorId,
     members,
     bills: billSummaries,
     transfers,

@@ -151,9 +151,25 @@ function syncThemeColor() {
   if (color) themeMeta.content = color;
 }
 
+// Nút Quét hóa đơn nằm trong #trip-content (có transform khi hiện ra) nên position: fixed bị neo sai
+// Trên mobile đưa nó ra body để luôn neo theo màn hình, lúc rộng thì trả về chỗ cũ
+const scanBtn = document.getElementById('open-receipt-scan-btn');
+const scanAnchor = document.createComment('scan-btn-anchor');
+scanBtn?.before(scanAnchor);
+
+function placeScanButton(isMobile) {
+  if (!scanBtn) return;
+  if (isMobile) {
+    if (tabbar && scanBtn.parentNode !== document.body) document.body.insertBefore(scanBtn, tabbar);
+  } else if (scanAnchor.parentNode && scanBtn.nextSibling !== scanAnchor) {
+    scanAnchor.parentNode.insertBefore(scanBtn, scanAnchor);
+  }
+}
+
 function applyMobileMode() {
   const isMobile = mobileQuery.matches;
   if (tabbar) tabbar.hidden = !isMobile;
+  placeScanButton(isMobile);
 
   // viewport-fit=cover chỉ bật khi mobile.css (có xử lý safe area) đang áp dụng
   viewportMeta?.setAttribute(

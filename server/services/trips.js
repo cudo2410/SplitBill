@@ -11,6 +11,7 @@ import {
   deleteRow,
 } from './sheets.js';
 import { ensureAccountFolder, ensureTripFolder, deleteFile } from './drive.js';
+import { calculateTripSummary } from '../../public/js/calculator.js';
 
 export const VALID_PERMISSIONS = ['view', 'edit'];
 
@@ -183,10 +184,10 @@ function toPublicIndexSummary(indexObj, currentAccountId) {
   };
 }
 
-function sortByUpdatedDesc(items) {
+function sortByCreatedDesc(items) {
   return items.sort((a, b) => {
-    const tA = Date.parse(a.updated_at || '') || 0;
-    const tB = Date.parse(b.updated_at || '') || 0;
+    const tA = Date.parse(a.created_at || a.updated_at || '') || 0;
+    const tB = Date.parse(b.created_at || b.updated_at || '') || 0;
     return tB - tA;
   });
 }
@@ -218,41 +219,21 @@ export function formatTripResponse(tripBundle, access) {
   };
 }
 
+// Dùng chung bộ tính của trang chi tiết để "Thanh toán X/Y" luôn khớp
 function summarizeTripData(rawData) {
-  const members = Array.isArray(rawData?.members) ? rawData.members : [];
   const bills = Array.isArray(rawData?.bills) ? rawData.bills : [];
-  let totalSpent = 0;
-  let itemCount = 0;
-  let payerClusterCount = 0;
-
-  for (const bill of bills) {
-    const items = Array.isArray(bill?.items) ? bill.items : [];
-    itemCount += items.length;
-    if (String(bill?.payer_id || '').trim()) payerClusterCount += 1;
-
-    let itemsSubtotal = 0;
-    for (const item of items) {
-      const price = Number(item?.unit_price) || 0;
-      const qty = item?.quantity === undefined || item?.quantity === null || item?.quantity === '' ? 1 : Number(item.quantity);
-      const safeQty = Number.isFinite(qty) ? qty : 1;
-      const disc = Number(item?.discount) || 0;
-      itemsSubtotal += price * safeQty + disc;
-    }
-
-    const rawExtraDisc = Number(bill?.extra_discount) || 0;
-    const extraDiscount = rawExtraDisc === 0 ? 0 : -Math.abs(rawExtraDisc);
-    const extraFee = Math.max(0, Number(bill?.extra_fee) || 0);
-    totalSpent += itemsSubtotal + extraDiscount + extraFee;
-  }
-
-  const settledCount = members.filter((m) => Boolean(m?.is_settled)).length;
+  const summary = calculateTripSummary(rawData || {});
+  const itemCount = bills.reduce(
+    (sum, bill) => sum + (Array.isArray(bill?.items) ? bill.items.length : 0),
+    0
+  );
 
   return {
-    totalSpent: Math.round(totalSpent),
-    memberCount: members.length,
+    totalSpent: Math.round(summary.totalSpent),
+    memberCount: summary.members.length,
     itemCount,
-    payerClusterCount,
-    settledCount,
+    payerClusterCount: bills.filter((b) => String(b?.payer_id || '').trim()).length,
+    settledCount: summary.members.filter((m) => m.is_settled).length,
   };
 }
 
@@ -278,7 +259,7 @@ export async function listAccountTrips(accountId) {
     }
   }
 
-  const summaryByTripId = new Map();
+  const metaByTripId = new Map();
   await Promise.all(
     Array.from(uniqueTabs).map(async (tabName) => {
       try {
@@ -287,7 +268,10 @@ export async function listAccountTrips(accountId) {
           const tripId = String(tRow.trip_id || '').trim();
           if (!tripId) continue;
           const parsed = parseJsonSafe(tRow.data_json, { members: [], bills: [] });
-          summaryByTripId.set(tripId, summarizeTripData(parsed));
+          metaByTripId.set(tripId, {
+            summary: summarizeTripData(parsed),
+            created_at: String(tRow.created_at || '').trim(),
+          });
         }
       } catch {
         // Bỏ qua nếu tab chưa tồn tại hoặc lỗi đọc riêng lẻ
@@ -303,14 +287,18 @@ export async function listAccountTrips(accountId) {
     settledCount: 0,
   };
 
-  const attachSummary = (item) => ({
-    ...item,
-    summary: summaryByTripId.get(item.trip_id) || emptySummary,
-  });
+  const attachSummary = (item) => {
+    const meta = metaByTripId.get(item.trip_id);
+    return {
+      ...item,
+      created_at: meta?.created_at || item.updated_at || '',
+      summary: meta?.summary || emptySummary,
+    };
+  };
 
   return {
-    owned: sortByUpdatedDesc(owned).map(attachSummary),
-    recent: sortByUpdatedDesc(recent).map(attachSummary),
+    owned: sortByCreatedDesc(owned.map(attachSummary)),
+    recent: sortByCreatedDesc(recent.map(attachSummary)),
   };
 }
 
