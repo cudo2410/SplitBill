@@ -27,6 +27,15 @@ app.use(
   })
 );
 
+// Chặn lập chỉ mục trực tiếp trên tên miền backend Render để tránh trùng lặp với splitbill.cudo.id.vn
+app.use((req, res, next) => {
+  const host = String(req.headers['x-forwarded-host'] || req.headers.host || '').toLowerCase();
+  if (host.includes('.onrender.com')) {
+    res.set('X-Robots-Tag', 'noindex, nofollow');
+  }
+  next();
+});
+
 app.get('/trips.html', (_req, res) => res.redirect('/?tab=trips'));
 app.use(express.static(path.join(ROOT_DIR, 'public')));
 app.get('/api/ping', (_req, res) => {

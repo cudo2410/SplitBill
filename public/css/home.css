@@ -491,10 +491,20 @@
 }
 
 /* ===== Full Home Page Skeleton (Synced with Header & Auth) ===== */
+/* Ẩn skeleton mặc định trong HTML tĩnh để bot không chạy JS đọc thẳng nội dung thật */
 .home-skeleton-shell {
-  display: flex;
+  display: none;
   flex-direction: column;
   gap: 22px;
+}
+
+/* Trình duyệt có JS bật skeleton đồng bộ trong lúc chờ intro và auth khởi tạo */
+html.js-booting #home-loading-skeleton:not(.hidden) {
+  display: flex;
+}
+
+html.js-booting #home-real-content {
+  display: none;
 }
 
 .home-skel-hero {
@@ -741,4 +751,127 @@
 
 .account-form p {
   margin: 0 0 10px;
+}
+
+/* ===== Câu hỏi thường gặp (FAQ) trên trang chủ ===== */
+.faq-section {
+  margin-bottom: 22px;
+}
+
+.faq-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+}
+
+.faq-item {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-xs);
+  transition: border-color 0.15s ease;
+}
+
+.faq-item[open] {
+  border-color: var(--border-strong);
+}
+
+.faq-item summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  min-height: 48px;
+  padding: 14px 18px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.faq-item summary::-webkit-details-marker {
+  display: none;
+}
+
+.faq-item summary::after {
+  content: '+';
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-subtle);
+  color: var(--text-secondary);
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1;
+  transition: transform 0.2s ease, background-color 0.2s ease, color 0.2s ease;
+}
+
+.faq-item[open] summary::after {
+  content: '-';
+  background: var(--primary-soft);
+  color: var(--primary-soft-text);
+}
+
+.faq-answer {
+  padding: 0 18px 16px;
+}
+
+.faq-answer p {
+  margin: 0;
+  font-size: 0.88rem;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+/* ===== Chân trang tối giản ===== */
+.home-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px 20px;
+  padding-top: 18px;
+  border-top: 1px solid var(--border);
+  font-size: 0.84rem;
+  color: var(--text-secondary);
+}
+
+.home-footer-brand {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px 10px;
+}
+
+.home-footer-brand strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+.home-footer-links {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.home-footer-links a {
+  color: var(--text-secondary);
+  font-weight: 500;
+  transition: color 0.15s ease;
+}
+
+.home-footer-links a:hover {
+  color: var(--primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .faq-item,
+  .faq-item summary::after,
+  .home-footer-links a {
+    transition: none;
+  }
 }

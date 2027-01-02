@@ -1,0 +1,41 @@
+# Cấu hình điều hướng cho các bộ máy tìm kiếm và trình thu thập dữ liệu AI
+# Tên miền chính thức: https://splitbill.cudo.id.vn
+
+User-agent: *
+Allow: /
+# Chặn các đường dẫn API, phòng riêng tư và trang đăng nhập/đăng ký
+Disallow: /api/
+Disallow: /trip.html
+Disallow: /trips.html
+Disallow: /login.html
+Disallow: /register.html
+
+# Cho phép rõ ràng các trình tìm kiếm và trợ lý AI đọc nội dung công khai
+User-agent: Googlebot
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: Applebot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://splitbill.cudo.id.vn/sitemap.xml

@@ -1,4 +1,6 @@
 (function () {
+  // Đánh dấu trình duyệt có JS đang khởi tạo để dùng skeleton đồng bộ mà không ẩn HTML tĩnh với bot
+  document.documentElement.classList.add('js-booting');
   try {
     var saved = window.localStorage.getItem('splitbill_theme');
     var theme =

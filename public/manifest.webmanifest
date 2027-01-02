@@ -1,0 +1,25 @@
+{
+  "name": "SplitBill - Chia hóa đơn mua sắm",
+  "short_name": "SplitBill",
+  "description": "Chia hóa đơn nhóm, quét hóa đơn tự động và tạo mã chuyển khoản VietQR miễn phí ngay trên trình duyệt.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#105EF5",
+  "lang": "vi",
+  "icons": [
+    {
+      "src": "/assets/logo.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/logo-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

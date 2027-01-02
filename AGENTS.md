@@ -24,11 +24,15 @@ Tài liệu dùng chung cho cả **Antigravity** và **Claude Code** khi làm vi
 │   ├── routes/                 # auth.js, trips.js, receipts.js
 │   └── services/               # Google Auth, Sheets, Drive, Gemini OCR
 ├── public/
-│   ├── index.html              # Trang chủ & tab Cuộc vui của bạn
-│   ├── trip.html               # Trang chi tiết cuộc vui
-│   ├── login.html              # Đăng nhập (Google + Email/Password)
-│   ├── register.html           # Đăng ký
-│   ├── assets/                 # logo.svg, logo-512.png
+│   ├── index.html              # Trang chủ, FAQ, JSON-LD & tab Cuộc vui của bạn
+│   ├── trip.html               # Trang chi tiết cuộc vui (noindex)
+│   ├── login.html              # Đăng nhập (Google + Email/Password, noindex)
+│   ├── register.html           # Đăng ký (noindex)
+│   ├── robots.txt              # Điều hướng bot tìm kiếm & AI crawler
+│   ├── sitemap.xml             # Sơ đồ URL công khai (https://splitbill.cudo.id.vn)
+│   ├── llms.txt                # Tóm tắt sản phẩm Markdown cho AI tìm kiếm
+│   ├── manifest.webmanifest    # Khai báo PWA cơ bản
+│   ├── assets/                 # logo.svg, logo-512.png, og-image.png (1200x630)
 │   ├── css/                    # style.css, home.css, trips.css, trip.css, auth.css, warmup.css
 │   └── js/                     # api.js, home.js, trip.js, auth-page.js, date-range-picker.js, warmup.js, ...
 ├── vercel.json                 # Cấu hình static FE & proxy /api/* về Render
@@ -39,7 +43,7 @@ Tài liệu dùng chung cho cả **Antigravity** và **Claude Code** khi làm vi
 
 ## 3. Quy ước giao diện & code (bắt buộc)
 
-- **Tách riêng hoàn toàn HTML / CSS / JS:** Cấm tuyệt đối inline `<script>`, `<style>`, hoặc thuộc tính `style="..."` trong các file `.html`.
+- **Tách riêng hoàn toàn HTML / CSS / JS:** Cấm tuyệt đối inline `<script>` thực thi JS, `<style>`, hoặc thuộc tính `style="..."` trong các file `.html` (chỉ ngoại lệ khối dữ liệu tĩnh `<script type="application/ld+json">` phục vụ SEO/Structured Data).
 - **Typography & Theme:** Font **`Google Sans`** toàn web (kể cả mã và số tài khoản); hỗ trợ đầy đủ **Sáng / Tối** (`data-theme="light" | "dark"`), hiệu ứng chuyển theme mượt và tôn trọng `prefers-reduced-motion: reduce`.
 - **Ngôn ngữ & ký tự:**
   - Giao diện tiếng Việt gọn gàng, tối giản.

@@ -10,7 +10,7 @@ import { ensureServerReady } from './warmup.js';
 
 const VALID_TABS = ['home', 'trips', 'friends', 'debts'];
 const TAB_TITLES = {
-  home: 'SplitBill - Chia hóa đơn mua sắm',
+  home: 'SplitBill - Chia hóa đơn nhóm, quét hóa đơn & VietQR miễn phí',
   trips: 'Cuộc vui của bạn - SplitBill',
   friends: 'Hội chí cốt - SplitBill',
   debts: 'Sổ nợ - SplitBill',
@@ -130,11 +130,11 @@ let pendingDeleteTrip = null;
 
 initThemeToggle(themeToggleBtn);
 
-function revealElement(el) {
+function revealElement(el, forceAnimate = false) {
   if (!el) return;
   const wasHidden = el.classList.contains('hidden');
   el.classList.remove('hidden');
-  if (wasHidden) {
+  if (wasHidden || forceAnimate) {
     el.classList.remove('reveal-fade-in');
     void el.offsetWidth;
     el.classList.add('reveal-fade-in');
@@ -1283,10 +1283,11 @@ function applyAuthViewState() {
 // Reveal everything in one synchronous batch: header, skeleton removal and all content
 function finishInitialHydration() {
   initialHydrationDone = true;
+  document.documentElement.classList.remove('js-booting');
   renderHeader(currentAccount);
   homeLoadingSkeleton?.classList.add('hidden');
   tripsAuthSkeleton?.classList.add('hidden');
-  revealElement(homeRealContent);
+  revealElement(homeRealContent, true);
   if (currentAccount) {
     revealElement(tripsAuthArea);
   } else {

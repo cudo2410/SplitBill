@@ -3,9 +3,188 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>SplitBill - Trang chủ</title>
+    <!-- SEO cơ bản & Canonical cho trang chủ SplitBill -->
+    <title>SplitBill - Chia hóa đơn nhóm, quét hóa đơn &amp; VietQR miễn phí</title>
+    <meta
+      name="description"
+      content="SplitBill giúp chia hóa đơn mua sắm, ăn uống và đi chơi theo nhóm miễn phí ngay trên trình duyệt. Quét hóa đơn tự động, chia từng món theo cụm thanh toán, tối ưu chuyển khoản VietQR và chia sẻ bằng 1 mã 6 ký tự không cần tải ứng dụng."
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
+    <meta name="theme-color" content="#105EF5" />
+    <link rel="canonical" href="https://splitbill.cudo.id.vn/" />
+
+    <!-- Open Graph cho thẻ xem trước khi chia sẻ trên Zalo, Facebook, Messenger -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="vi_VN" />
+    <meta property="og:site_name" content="SplitBill" />
+    <meta
+      property="og:title"
+      content="SplitBill - Chia hóa đơn nhóm, quét hóa đơn &amp; VietQR miễn phí"
+    />
+    <meta
+      property="og:description"
+      content="Quét hóa đơn tự động, chia từng món theo cụm thanh toán, gom đầu mối giảm số lần chuyển khoản và tạo sẵn mã VietQR. Nhập mã 6 ký tự là xem ngay, không cần tải app."
+    />
+    <meta property="og:url" content="https://splitbill.cudo.id.vn/" />
+    <meta property="og:image" content="https://splitbill.cudo.id.vn/assets/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta
+      property="og:image:alt"
+      content="SplitBill - Chia hóa đơn nhóm, quét hóa đơn tự động và chuyển khoản VietQR"
+    />
+
+    <!-- Twitter / X Card -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta
+      name="twitter:title"
+      content="SplitBill - Chia hóa đơn nhóm, quét hóa đơn &amp; VietQR miễn phí"
+    />
+    <meta
+      name="twitter:description"
+      content="Quét hóa đơn tự động, chia từng món theo cụm thanh toán, tối ưu chuyển khoản VietQR và chia sẻ bằng 1 mã 6 ký tự không cần tải app."
+    />
+    <meta name="twitter:image" content="https://splitbill.cudo.id.vn/assets/og-image.png" />
+    <meta
+      name="twitter:image:alt"
+      content="SplitBill - Chia hóa đơn nhóm, quét hóa đơn tự động và chuyển khoản VietQR"
+    />
+
+    <!-- Biểu tượng ứng dụng, PWA Manifest & tài liệu tóm tắt cho công cụ tìm kiếm -->
     <link rel="icon" type="image/svg+xml" href="/assets/logo.svg" />
     <link rel="apple-touch-icon" href="/assets/logo-512.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link
+      rel="alternate"
+      type="text/plain"
+      href="https://splitbill.cudo.id.vn/llms.txt"
+      title="Thông tin sản phẩm SplitBill"
+    />
+
+    <!-- Dữ liệu có cấu trúc JSON-LD (khối dữ liệu tĩnh: WebSite, WebApplication, HowTo, FAQPage) -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://splitbill.cudo.id.vn/#website",
+            "name": "SplitBill",
+            "alternateName": "Chia Hóa Đơn Mua Sắm",
+            "url": "https://splitbill.cudo.id.vn/",
+            "inLanguage": "vi"
+          },
+          {
+            "@type": "WebApplication",
+            "@id": "https://splitbill.cudo.id.vn/#app",
+            "name": "SplitBill",
+            "alternateName": "Chia Hóa Đơn Mua Sắm",
+            "url": "https://splitbill.cudo.id.vn/",
+            "applicationCategory": "FinanceApplication",
+            "operatingSystem": "Web",
+            "browserRequirements": "Requires JavaScript",
+            "inLanguage": "vi",
+            "isAccessibleForFree": true,
+            "image": "https://splitbill.cudo.id.vn/assets/og-image.png",
+            "description": "Ứng dụng web miễn phí giúp chia hóa đơn mua sắm, ăn uống và đi chơi theo nhóm tại Việt Nam. Hỗ trợ quét hóa đơn tự động, chia món theo cụm thanh toán, gom đầu mối giảm số lần chuyển khoản và tạo mã VietQR.",
+            "offers": {
+              "@type": "Offer",
+              "price": "0",
+              "priceCurrency": "VND"
+            },
+            "featureList": [
+              "Quét hóa đơn tự động từ nhiều ảnh và đối chiếu tổng tiền",
+              "Chia chi tiết từng món theo cụm thanh toán kèm xử lý giảm giá",
+              "Gom đầu mối tối ưu giảm số lần chuyển khoản trong nhóm đông",
+              "Tạo mã VietQR điền sẵn số tài khoản và số tiền cho ngân hàng Việt Nam",
+              "Chia sẻ phân quyền Chỉ xem hoặc Chỉnh sửa qua 1 mã cuộc vui 6 ký tự không cần tải ứng dụng"
+            ]
+          },
+          {
+            "@type": "HowTo",
+            "@id": "https://splitbill.cudo.id.vn/#howto",
+            "name": "Cách chia hóa đơn nhóm và chuyển khoản VietQR với SplitBill",
+            "description": "Quy trình 3 bước chia hóa đơn mua sắm, ăn uống hoặc du lịch nhóm nhanh gọn trên trình duyệt.",
+            "inLanguage": "vi",
+            "step": [
+              {
+                "@type": "HowToStep",
+                "position": 1,
+                "name": "Tạo hoặc nhập mã cuộc vui",
+                "text": "Tạo phòng mới để nhận mã 6 ký tự duy nhất, hoặc nhập mã bạn bè gửi để vào xem và chỉnh sửa theo quyền chủ phòng cấp."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 2,
+                "name": "Nhập món theo cụm thanh toán",
+                "text": "Quét hóa đơn tự động hoặc ghi trực tiếp từng mặt hàng, đơn giá (âm nếu có khuyến mãi) và chọn người dùng. Thêm dòng người thanh toán để tự cộng từng cụm phía trên."
+              },
+              {
+                "@type": "HowToStep",
+                "position": 3,
+                "name": "Chốt sổ và chuyển khoản VietQR",
+                "text": "Bảng Thống kê tự tính số dư và tối ưu số lần chuyển khoản. Bấm Thực hiện để mở mã VietQR (để trống nội dung cho app ngân hàng tự điền)."
+              }
+            ]
+          },
+          {
+            "@type": "FAQPage",
+            "@id": "https://splitbill.cudo.id.vn/#faq",
+            "inLanguage": "vi",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "SplitBill có miễn phí và giới hạn số hóa đơn không?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "SplitBill hoàn toàn miễn phí và không giới hạn số lượng cuộc vui hay số món nhập mỗi ngày. Bạn có thể dùng thay thế cho bảng tính thủ công hoặc các ứng dụng chia tiền bị giới hạn lượt ghi chép."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Bạn bè trong nhóm có cần tải ứng dụng hay đăng ký tài khoản không?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Không cần tải ứng dụng. Bạn bè chỉ cần mở SplitBill trên trình duyệt điện thoại hoặc máy tính rồi nhập mã cuộc vui 6 ký tự (hoặc bấm link chia sẻ) để xem bảng chi tiêu, ảnh hóa đơn gốc và quét mã VietQR ngay mà không bắt buộc đăng nhập."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "SplitBill hỗ trợ chuyển khoản VietQR cho những ngân hàng nào?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "SplitBill hỗ trợ tạo mã VietQR chuẩn cho hơn 40 ngân hàng phổ biến tại Việt Nam như Vietcombank, Techcombank, MB Bank, BIDV, VietinBank, ACB, VPBank, TPBank, VIB, Sacombank, Timo và Cake. Mã QR điền sẵn số tài khoản và số tiền chính xác để bạn quét trực tiếp trong ứng dụng ngân hàng."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Làm sao chia hóa đơn dài nhiều món có khuyến mãi hoặc giảm giá?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Bạn có thể dùng tính năng Quét hóa đơn để tải một hoặc nhiều ảnh hóa đơn cùng lúc, hệ thống tự tách tên món, số lượng, đơn giá và tự đối chiếu tổng tiền. Các khoản giảm giá hoặc voucher có thể nhập giá trị âm để chia đều hoặc trừ đúng cho người hưởng."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "Gợi ý chuyển khoản gom đầu mối hoạt động như thế nào?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Thay vì mỗi người phải chuyển lắt nhắt nhiều lần sau mỗi hóa đơn, SplitBill tổng hợp toàn bộ chi tiêu và số tiền mỗi người đã trả trong suốt cuộc vui, sau đó gom về ít đầu mối nhất để rút gọn tối đa số lệnh chuyển khoản."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "SplitBill phù hợp với những dịp nào và có thay thế Google Sheet không?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "SplitBill phù hợp cho các nhóm đi du lịch, đi phượt, ăn uống, mua sắm siêu thị, tổ chức tiệc hoặc chia tiền ở ghép. Ứng dụng giữ sự rõ ràng của bảng tính nhưng tự động hóa khâu quét hóa đơn, tính số dư từng người, lưu ảnh đối chiếu và tạo mã VietQR ngay trên một màn hình."
+                }
+              }
+            ]
+          }
+        ]
+      }
+    </script>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -166,7 +345,8 @@
           </section>
         </div>
 
-        <div id="home-real-content" class="hidden">
+        <!-- Nội dung thật hiển thị mặc định trong HTML tĩnh để công cụ tìm kiếm đọc trực tiếp -->
+        <div id="home-real-content">
           <section class="home-hero">
             <div class="home-hero-left">
               <span class="home-eyebrow">SplitBill - Campu chia nhanh gọn</span>
@@ -341,6 +521,99 @@
               </div>
             </div>
           </section>
+
+          <!-- Câu hỏi thường gặp trên trang chủ (đồng bộ nội dung với FAQPage JSON-LD) -->
+          <section class="faq-section" aria-labelledby="faq-heading">
+            <div class="guide-header">
+              <h2 id="faq-heading">Câu hỏi thường gặp</h2>
+              <span class="muted text-sm"
+                >Giải đáp nhanh về chia hóa đơn nhóm và chuyển khoản VietQR</span
+              >
+            </div>
+
+            <div class="faq-list">
+              <details class="faq-item">
+                <summary>SplitBill có miễn phí và giới hạn số hóa đơn không?</summary>
+                <div class="faq-answer">
+                  <p>
+                    SplitBill hoàn toàn miễn phí và không giới hạn số lượng cuộc vui hay số món nhập
+                    mỗi ngày. Bạn có thể dùng thay thế cho bảng tính thủ công hoặc các ứng dụng chia
+                    tiền bị giới hạn lượt ghi chép.
+                  </p>
+                </div>
+              </details>
+
+              <details class="faq-item">
+                <summary>Bạn bè trong nhóm có cần tải ứng dụng hay đăng ký tài khoản không?</summary>
+                <div class="faq-answer">
+                  <p>
+                    Không cần tải ứng dụng. Bạn bè chỉ cần mở SplitBill trên trình duyệt điện thoại
+                    hoặc máy tính rồi nhập mã cuộc vui 6 ký tự (hoặc bấm link chia sẻ) để xem bảng
+                    chi tiêu, ảnh hóa đơn gốc và quét mã VietQR ngay mà không bắt buộc đăng nhập.
+                  </p>
+                </div>
+              </details>
+
+              <details class="faq-item">
+                <summary>SplitBill hỗ trợ chuyển khoản VietQR cho những ngân hàng nào?</summary>
+                <div class="faq-answer">
+                  <p>
+                    SplitBill hỗ trợ tạo mã VietQR chuẩn cho hơn 40 ngân hàng phổ biến tại Việt Nam
+                    như Vietcombank, Techcombank, MB Bank, BIDV, VietinBank, ACB, VPBank, TPBank,
+                    VIB, Sacombank, Timo và Cake. Mã QR điền sẵn số tài khoản và số tiền chính xác
+                    để bạn quét trực tiếp trong ứng dụng ngân hàng.
+                  </p>
+                </div>
+              </details>
+
+              <details class="faq-item">
+                <summary>Làm sao chia hóa đơn dài nhiều món có khuyến mãi hoặc giảm giá?</summary>
+                <div class="faq-answer">
+                  <p>
+                    Bạn có thể dùng tính năng Quét hóa đơn để tải một hoặc nhiều ảnh hóa đơn cùng
+                    lúc, hệ thống tự tách tên món, số lượng, đơn giá và tự đối chiếu tổng tiền. Các
+                    khoản giảm giá hoặc voucher có thể nhập giá trị âm để chia đều hoặc trừ đúng cho
+                    người hưởng.
+                  </p>
+                </div>
+              </details>
+
+              <details class="faq-item">
+                <summary>Gợi ý chuyển khoản gom đầu mối hoạt động như thế nào?</summary>
+                <div class="faq-answer">
+                  <p>
+                    Thay vì mỗi người phải chuyển lắt nhắt nhiều lần sau mỗi hóa đơn, SplitBill tổng
+                    hợp toàn bộ chi tiêu và số tiền mỗi người đã trả trong suốt cuộc vui, sau đó gom
+                    về ít đầu mối nhất để rút gọn tối đa số lệnh chuyển khoản.
+                  </p>
+                </div>
+              </details>
+
+              <details class="faq-item">
+                <summary>SplitBill phù hợp với những dịp nào và có thay thế Google Sheet không?</summary>
+                <div class="faq-answer">
+                  <p>
+                    SplitBill phù hợp cho các nhóm đi du lịch, đi phượt, ăn uống, mua sắm siêu thị,
+                    tổ chức tiệc hoặc chia tiền ở ghép. Ứng dụng giữ sự rõ ràng của bảng tính nhưng
+                    tự động hóa khâu quét hóa đơn, tính số dư từng người, lưu ảnh đối chiếu và tạo
+                    mã VietQR ngay trên một màn hình.
+                  </p>
+                </div>
+              </details>
+            </div>
+          </section>
+
+          <!-- Chân trang tối giản hỗ trợ điều hướng và ngữ cảnh thương hiệu -->
+          <footer class="home-footer">
+            <div class="home-footer-brand">
+              <strong>SplitBill</strong>
+              <span>Chia hóa đơn nhóm, quét hóa đơn tự động và chuyển khoản VietQR miễn phí</span>
+            </div>
+            <nav class="home-footer-links" aria-label="Liên kết nhanh">
+              <a href="/login.html">Đăng nhập</a>
+              <a href="/register.html">Đăng ký</a>
+            </nav>
+          </footer>
         </div>
       </div>
 
